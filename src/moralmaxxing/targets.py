@@ -8,7 +8,9 @@ binaries, harness internals, or built-in system prompts.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 from pathlib import Path
+import re
 from typing import Iterable
 
 
@@ -210,3 +212,75 @@ def discover_context_assets(
                 _add("agy", sc, "skill", p)
 
     return sorted(assets, key=lambda a: a.est_tokens, reverse=True)
+
+
+@dataclass(frozen=True)
+class McpServerEntry:
+    tool: str
+    path: Path
+    servers: list[str]
+
+
+def _strip_jsonc_comments(raw: str) -> str:
+    # Remove /* ... */ and // ... comments outside strings cleanly.
+    out = re.sub(r"/\*.*?\*/", "", raw, flags=re.DOTALL)
+    lines = []
+    for line in out.splitlines():
+        in_str = False
+        esc = False
+        cut = len(line)
+        for i, ch in enumerate(line):
+            if esc:
+                esc = False
+                continue
+            if ch == "\\" and in_str:
+                esc = True
+                continue
+            if ch == '"':
+                in_str = not in_str
+                continue
+            if not in_str and ch == "/" and i + 1 < len(line) and line[i + 1] == "/":
+                cut = i
+                break
+        lines.append(line[:cut])
+    cleaned = "\n".join(lines)
+    return re.sub(r",\s*([}\]])", r"\1", cleaned)
+
+
+def discover_mcp_servers(home: Path | None = None) -> list[McpServerEntry]:
+    """Read-only inventory of MCP servers configured per provider."""
+    home_dir = (home or Path.home()).resolve()
+    entries: list[McpServerEntry] = []
+
+    json_candidates = (
+        ("claude", home_dir / ".claude.json", "mcpServers"),
+        ("opencode", home_dir / ".config" / "opencode" / "opencode.jsonc", "mcp"),
+        ("opencode", home_dir / ".config" / "opencode" / "opencode.json", "mcp"),
+        ("agy", home_dir / ".gemini" / "config" / "mcp_config.json", "mcpServers"),
+    )
+    for tool, path, key in json_candidates:
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            data = json.loads(_strip_jsonc_comments(text) if path.suffix == ".jsonc" else text)
+            block = data.get(key) if isinstance(data, dict) else None
+            if isinstance(block, dict) and key == "mcp" and isinstance(block.get("servers"), dict):
+                block = block["servers"]
+            if isinstance(block, dict):
+                names = sorted(str(k) for k in block.keys())
+                entries.append(McpServerEntry(tool=tool, path=path, servers=names))
+        except Exception:
+            continue
+
+    codex_toml = home_dir / ".codex" / "config.toml"
+    if codex_toml.is_file():
+        try:
+            text = codex_toml.read_text(encoding="utf-8", errors="replace")
+            found = sorted(set(re.findall(r"^\[mcp_servers\.([^\].\s]+)\]", text, flags=re.MULTILINE)))
+            if found:
+                entries.append(McpServerEntry(tool="codex", path=codex_toml, servers=found))
+        except OSError:
+            pass
+
+    return entries

@@ -42,7 +42,7 @@ from .t3 import (
     start_handoff_thread,
     thread_payload_to_transcript,
 )
-from .targets import SUPPORTED_TOOLS, discover_context_assets, select_targets
+from .targets import SUPPORTED_TOOLS, discover_context_assets, discover_mcp_servers, select_targets
 
 
 def _parse_tools(raw: str | None) -> list[str] | None:
@@ -85,19 +85,28 @@ def _cmd_budget(args: argparse.Namespace) -> int:
     assets = discover_context_assets(root, tools=_parse_tools(args.tools), scope=args.scope)
     if not assets:
         print("No instruction, rule, skill, or command files found for the selected scope/tools.")
-        return 0
+    else:
+        total_bytes = sum(a.size_bytes for a in assets)
+        total_tokens = sum(a.est_tokens for a in assets)
+        print(f"{'TOKENS':>8}  {'BYTES':>8}  {'TOOL':<8}  {'KIND':<12}  {'SCOPE':<5}  PATH")
+        print("-" * 88)
+        for asset in assets:
+            print(
+                f"~{asset.est_tokens:>7}  {asset.size_bytes:>8}  {asset.tool:<8}  "
+                f"{asset.kind:<12}  {asset.scope:<5}  {asset.path}"
+            )
+        print("-" * 88)
+        print(f"~{total_tokens:>7}  {total_bytes:>8}  TOTAL ({len(assets)} file(s))")
 
-    total_bytes = sum(a.size_bytes for a in assets)
-    total_tokens = sum(a.est_tokens for a in assets)
-    print(f"{'TOKENS':>8}  {'BYTES':>8}  {'TOOL':<8}  {'KIND':<12}  {'SCOPE':<5}  PATH")
-    print("-" * 88)
-    for asset in assets:
-        print(
-            f"~{asset.est_tokens:>7}  {asset.size_bytes:>8}  {asset.tool:<8}  "
-            f"{asset.kind:<12}  {asset.scope:<5}  {asset.path}"
-        )
-    print("-" * 88)
-    print(f"~{total_tokens:>7}  {total_bytes:>8}  TOTAL ({len(assets)} file(s))")
+    if args.mcp:
+        mcp_entries = discover_mcp_servers()
+        print("\nConfigured MCP servers (each enabled server adds tool-schema tokens every turn):")
+        if not mcp_entries:
+            print("  (none found)")
+        else:
+            for entry in mcp_entries:
+                names = ", ".join(entry.servers) if entry.servers else "(empty)"
+                print(f"  {entry.tool:<9} {len(entry.servers):>2} server(s) [{names}]  ({entry.path})")
     return 0
 
 
@@ -525,6 +534,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_budget.add_argument("--root", default=".", help="Repository root (default: .)")
     p_budget.add_argument("--tools", help=tools_help)
     p_budget.add_argument("--scope", choices=("repo", "user", "all"), default="repo")
+    p_budget.add_argument("--mcp", action="store_true", help="Also list configured MCP servers per provider.")
     p_budget.set_defaults(func=_cmd_budget)
 
     p_apply = sub.add_parser("apply", help="Preview or apply direct-engineering preferences and optional trims.")

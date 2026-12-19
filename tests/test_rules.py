@@ -9,7 +9,7 @@ from moralmaxxing.rules import (
     audit_text,
     transform_text,
 )
-from moralmaxxing.targets import discover_context_assets, is_safe_user_instruction_path
+from moralmaxxing.targets import discover_context_assets, discover_mcp_servers, is_safe_user_instruction_path
 
 
 class RulesAndTargetsTests(unittest.TestCase):
@@ -86,6 +86,25 @@ class RulesAndTargetsTests(unittest.TestCase):
             self.assertEqual(len(assets), 3)
             self.assertGreaterEqual(assets[0].est_tokens, assets[1].est_tokens)
             self.assertEqual(assets[0].kind, "skill")
+
+    def test_discover_mcp_servers_json_jsonc_toml(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".claude.json").write_text('{"mcpServers": {"fastsh": {}, "github": {}}}', encoding="utf-8")
+            oc_dir = home / ".config" / "opencode"
+            oc_dir.mkdir(parents=True)
+            (oc_dir / "opencode.jsonc").write_text(
+                '{\n  // comment\n  "mcp": {\n    "fastsh": {},\n  }\n}\n',
+                encoding="utf-8",
+            )
+            codex_dir = home / ".codex"
+            codex_dir.mkdir(parents=True)
+            (codex_dir / "config.toml").write_text('[mcp_servers.fastsh]\ncommand = "x"\n', encoding="utf-8")
+
+            found = {e.tool: e.servers for e in discover_mcp_servers(home)}
+            self.assertEqual(found["claude"], ["fastsh", "github"])
+            self.assertEqual(found["opencode"], ["fastsh"])
+            self.assertEqual(found["codex"], ["fastsh"])
 
 
 if __name__ == "__main__":

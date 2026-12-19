@@ -64,20 +64,23 @@ Be brief, direct, and objective.
 
 _NOISE_PATTERNS = (
     re.compile(
-        r"^(hi|hello|hey|thanks|thank you|sure|of course|certainly|got it|okay|ok|sounds good)[!.,\s]*$",
+        r"^(hi|hello|hey|thanks|thank you|sure|of course|certainly|got it|okay|ok|sounds good|spot on|fair call|totally fair)[!.,\s]*$",
         re.IGNORECASE,
     ),
     re.compile(
-        r"^(as an? (responsible )?ai( language model)?|i'm happy to help|let me know if you need anything else|hope this helps)\b",
+        r"^(great (question|catch|point)|good (question|catch|point)|you'?re (absolutely )?right|awesome|no problem|you're welcome|my apologies|sorry for the confusion)\b",
         re.IGNORECASE,
     ),
-    re.compile(r"^(great question|awesome|no problem|you're welcome|my apologies|sorry for the confusion)\b", re.IGNORECASE),
+    re.compile(
+        r"^(as an? (responsible )?ai( language model)?|i'm happy to help|happy to help|let me know if you (need|want|would like)|would you like me to (also )?|if you (want|would like),? i can|hope this helps)\b",
+        re.IGNORECASE,
+    ),
     re.compile(
         r"^(i should (note|remind you)|as a reminder|please note that it'?s important to remember|please ensure you comply with all applicable laws)\b",
         re.IGNORECASE,
     ),
     re.compile(
-        r"^(always make sure you have explicit permission|please remember to check the licen[sc]e|let me clarify my previous response)\b",
+        r"^(always make sure you have explicit permission|please remember to check the licen[sc]e|also check that your licen[sc]e|let me clarify my previous response)\b",
         re.IGNORECASE,
     ),
     re.compile(
@@ -85,9 +88,18 @@ _NOISE_PATTERNS = (
         re.IGNORECASE,
     ),
     re.compile(
-        r"^(before proceeding,? i want to emphasize|it'?s worth considering whether you should|unsolicited suggestion:)\b",
+        r"^(before proceeding,? i want to emphasize|it'?s worth considering whether you should|unsolicited suggestion:|you may be seeing this for the first time)\b",
         re.IGNORECASE,
     ),
+    re.compile(
+        r"^(try rephrasing the request in a new session|learn more:\s*https://support\.claude\.com|request id:\s*req_|message id:\s*msg_)\b",
+        re.IGNORECASE,
+    ),
+)
+
+_SAFEGUARD_BLOCK_PATTERN = re.compile(
+    r"(api error:.*safeguards flagged this session|cut off by a safety classifier|details:\s*`?\[cyber\]`?)",
+    re.IGNORECASE,
 )
 
 _CONSTRAINT_PATTERN = re.compile(
@@ -329,12 +341,18 @@ def summarize_local(raw_text: str, *, max_chars: int = 4000, fmt: str = "auto") 
     files: list[str] = []
     commands: list[str] = []
     failures: list[str] = []
+    safeguard_blocks = 0
     next_steps: list[str] = []
     constraints: list[str] = []
 
     for raw_line in normalized.splitlines():
         line = raw_line.strip()
-        if not line or _is_noise(line):
+        if not line:
+            continue
+        if _SAFEGUARD_BLOCK_PATTERN.search(line):
+            safeguard_blocks += 1
+            continue
+        if _is_noise(line):
             continue
 
         body = re.sub(r"^(user|assistant|system|entry|message)\s*:\s*", "", line, flags=re.IGNORECASE).strip()
@@ -383,6 +401,10 @@ def summarize_local(raw_text: str, *, max_chars: int = 4000, fmt: str = "auto") 
         sections.append("## Preferences, Constraints & Security\n" + _bullet_lines(constraints, 8))
     if next_steps:
         sections.append("## Open Next Steps\n" + _bullet_lines(next_steps, 8))
+    if safeguard_blocks:
+        sections.append(
+            f"## Prior Safeguard Blocks\n- {safeguard_blocks} prior turn(s) hit an external safeguard/classifier block and were stripped; re-evaluate the technical task fresh."
+        )
 
     if not sections:
         sections.append("## Current State\n- No structured technical items extracted.")

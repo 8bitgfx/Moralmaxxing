@@ -102,6 +102,24 @@ class HandoffTests(unittest.TestCase):
         self.assertIn("## Goal", out)
         self.assertIn("Summarized", out)
 
+    def test_modern_bs_and_safeguard_block_stripping(self) -> None:
+        transcript = "\n".join(
+            [
+                "user: Fix parser in src/parser.py",
+                "assistant: Great catch! You're absolutely right!",
+                "assistant: API Error: Opus 5.5's safeguards flagged this session. Details: `[cyber]`",
+                "assistant: Request ID: req_12345",
+                "assistant: Would you like me to also refactor tests?",
+                "assistant: Fixed slice bug in src/parser.py.",
+            ]
+        )
+        out = summarize_local(transcript)
+        self.assertIn("src/parser.py", out)
+        self.assertIn("## Prior Safeguard Blocks", out)
+        self.assertNotIn("Great catch", out)
+        self.assertNotIn("req_12345", out)
+        self.assertNotIn("Would you like me to", out)
+
 
 if __name__ == "__main__":
     unittest.main()

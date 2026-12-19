@@ -1,10 +1,24 @@
-# Moralmaxxing
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/readme/banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="brand/readme/banner-light.svg">
+  <img alt="moralmaxxing" src="brand/readme/banner-dark.svg" width="100%">
+</picture>
 
-Better agent behavior. Cleaner context. Less friction. More engineering.
+<p align="center">
+  <strong>Less lecture. More engineering.</strong><br>
+  Replace bloated agent prompts, audit MCP/instruction overhead, and hand off clean context across Claude Code, Codex, OpenCode, Antigravity, and T3 Code.
+</p>
 
-One-shot, **reversible** setup for customizing **Claude Code**, **Codex**, **OpenCode**, and **Antigravity (`agy`)** through their documented persistent configs, plus clean **T3 Code** provider-switching handoffs.
+<p align="center">
+  <img src="brand/faces/side.svg" width="28" alt="">
+  <img src="brand/faces/left.svg" width="28" alt="">
+  <img src="brand/faces/shut.svg" width="28" alt="">
+  <img src="brand/faces/done.svg" width="28" alt="">
+</p>
 
-Zero runtime dependencies (Python 3.10+ stdlib only).
+---
+
+Python 3.10+. Stdlib only. Zero runtime deps.
 
 ## Install
 
@@ -14,99 +28,73 @@ cd Moralmaxxing
 pip install -e .
 ```
 
-## Quick Start
+## Setup (once)
 
 ```bash
-# 1. Check detected CLIs, config path, and install status
-moralmaxxing status --scope user
-
-# 2. Preview every change (dry-run by default)
-moralmaxxing setup --scope user
-
-# 3. Apply persistently (saves .bak backups + manifest.json)
-moralmaxxing setup --scope user --write
-
-# Reverse every change later (restores backups & settings.json keys, removes created files)
-moralmaxxing uninstall --scope user --write
+moralmaxxing setup --scope user          # dry run
+moralmaxxing setup --scope user --write  # apply (.bak backups + manifest.json)
+moralmaxxing uninstall --scope user --write  # undo everything
 ```
 
-`setup` automatically detects installed CLIs and config directories (override with `--tools claude,codex,opencode,agy`) and creates a single editable config at `~/.moralmaxxing/config.json` with shared `base_principles` and per-provider `extra_rules`.
+Auto-detects installed CLIs (`claude`, `codex`, `opencode`, `agy`, `t3`). Edit `~/.moralmaxxing/config.json` to customize shared rules or per-provider overrides.
 
-### What `moralmaxxing setup --scope user --write` configures
-
-| Provider | Persistent Mechanism | How to Use |
+| Provider | What it writes | Default mode |
 | --- | --- | --- |
-| All | `~/.moralmaxxing/config.json`, `~/.moralmaxxing/system-prompt.md`, `~/.moralmaxxing/prompts/<tool>.md` | Edit once; re-run `moralmaxxing setup --scope user --write` |
-| Claude Code | `~/.moralmaxxing/bin/claude-direct(.ps1)` (`--system-prompt-file` + `--exclude-dynamic-system-prompt-sections`), `~/.claude/output-styles/moralmaxxing.md` (`keep-coding-instructions: false`), `~/.claude/CLAUDE.md`, skill + command | Replaces Claude's default prompt via wrapper or `moralmaxxing launch claude --exec` (~123 tok). Set `persist_output_style: true` in `config.json` to persist `outputStyle` in `settings.json`. |
-| Codex | `~/.codex/moralmaxxing.config.toml` (`model_instructions_file`), `~/.codex/AGENTS.md`, skill | Run `codex -p moralmaxxing` to replace Codex's built-in base instructions (~125 tok). Set `config_mode: "developer_instructions"` to append instead. |
-| OpenCode | `~/.config/opencode/agents/moralmaxxing.md` (`mode: primary`), `~/.config/opencode/AGENTS.md`, command | Run `opencode --agent moralmaxxing` to replace the agent prompt body (~120 tok). |
-| Antigravity (`agy`) | `~/.gemini/GEMINI.md`, `~/.gemini/antigravity/skills/moralmaxxing/SKILL.md` | Lean rules block (~128 tok) loaded automatically via user/workspace rules (`.agent/rules/direct-engineering.md`). |
+| Claude Code | `~/.moralmaxxing/bin/claude-direct(.ps1)`, `~/.claude/output-styles/moralmaxxing.md`, `~/.claude/CLAUDE.md`, skill + command | `replace` (`--system-prompt-file` + `--exclude-dynamic-system-prompt-sections`) |
+| Codex | `~/.codex/moralmaxxing.config.toml`, `~/.codex/AGENTS.md`, skill | `model_instructions_file` (replaces base prompt) |
+| OpenCode | `~/.config/opencode/agents/moralmaxxing.md`, `~/.config/opencode/AGENTS.md`, command | `mode: primary` agent |
+| Antigravity | `~/.gemini/GEMINI.md`, `~/.gemini/antigravity/skills/moralmaxxing/SKILL.md` | User/workspace rules (`.agent/rules/direct-engineering.md`) |
 
-See [docs/PROVIDERS.md](docs/PROVIDERS.md) for provider-specific findings and config keys.
+## Handoff (T3 Code & CLIs)
 
-## Clean Handoffs & Provider Switching in T3 Code
-
-When one model gets stuck, argumentative, or bloated, transfer the engineering state cleanly to another provider via the documented `t3 thread` CLI (`list`, `show`, `start`):
+Strips filler, sycophancy, apologies, license/TOS nagging, and safeguard-error spam. Keeps goal, decisions, files, commands, errors, failed experiments, constraints, and next steps.
 
 ```bash
-# Offline summary of a project's newest T3 thread
-moralmaxxing t3-handoff --project . --copy
+# Latest T3 Code thread -> clean handoff on another provider
+moralmaxxing t3-handoff --project . --target-provider codex --target-model gpt-6.3-astra --start
 
-# Switch from e.g. Claude -> Codex using a cheap summarizer model
+# With a cheap summarizer model
 MORALMAXXING_API_URL=https://api.example.com/v1 \
 MORALMAXXING_MODEL=your-fast-model \
 MORALMAXXING_API_KEY=... \
-moralmaxxing t3-handoff --project . --provider openai-compat \
-  --target-provider codex --target-model gpt-5-codex --start --title "Clean Handoff"
+moralmaxxing t3-handoff --project . --provider openai-compat --start --title "Clean Handoff"
 
-# Or auto-pick the newest local CLI transcript (Claude / Codex / OpenCode)
+# Latest local CLI transcript (Claude / Codex / OpenCode)
 moralmaxxing handoff --latest --copy
 ```
 
-Handoffs preserve objectives, verified facts/decisions, modified files, commands, errors/failed experiments, preferences, genuine security concerns, and open next steps; strip greetings, filler, apologies, repetitive disclaimers, and lecturing; and include a note telling the receiving agent to evaluate the task independently.
+## Commands
 
-## Read & Edit Prompts or Config
-
-```bash
-moralmaxxing config show --scope user
-moralmaxxing config path --scope user
-moralmaxxing prompt show --scope user
-moralmaxxing prompt set --scope user --file my-prompt.md --write
-```
-
-Inside any supported tool, run `/moralmaxxing` to read active prompt configs, trim noise, and propagate updates.
-
-## Command Reference
-
-| Command | Purpose |
+| Command | Does |
 | --- | --- |
-| `moralmaxxing status` | Auto-detect installed providers, config path, and manifest state |
-| `moralmaxxing config show\|init\|path` | Inspect or initialize centralized `config.json` |
-| `moralmaxxing setup` | One-shot persistent setup (`--scope repo\|user\|all`, `--tools`, `--mode`, `--write`) |
-| `moralmaxxing uninstall` | Full reversible rollback from `manifest.json` (`--write`) |
-| `moralmaxxing prompt show\|set` | Read or update managed prompt files and provider configs |
-| `moralmaxxing launch <tool>` | Print or `--exec` verified CLI flags (`claude`, `codex`, `opencode`, `agy`) |
-| `moralmaxxing t3-handoff` | Pull a T3 Code thread, generate a clean handoff, copy or `--start` on another provider |
-| `moralmaxxing handoff` | Summarize an explicit transcript, stdin (`-`), or `--latest` local CLI session |
-| `moralmaxxing budget` | Show byte and estimated-token cost of instructions, rules, skills, and commands |
-| `moralmaxxing audit` | Flag duplicate rules, unsolicited license/TOS checks, disclaimers, and filler |
-| `moralmaxxing apply` | Preview diff or trim user-owned instruction files with `.bak` backups |
-| `moralmaxxing eval` | Reproducible offline or live A/B reliability evaluations ([docs/EVALUATION.md](docs/EVALUATION.md)) |
-| `moralmaxxing install-skills` | Install only the portable skills and slash commands |
+| `moralmaxxing status` | Detected CLIs, config path, manifest state |
+| `moralmaxxing config show\|init\|path` | Manage `~/.moralmaxxing/config.json` |
+| `moralmaxxing setup` | Write config, prompts, CLI overrides, rules, skills (`--write`) |
+| `moralmaxxing uninstall` | Restore backups/settings and remove created files (`--write`) |
+| `moralmaxxing prompt show\|set` | Read or update managed prompt across configured CLIs |
+| `moralmaxxing launch <tool>` | Print or `--exec` verified CLI flags |
+| `moralmaxxing t3-handoff` | Pull T3 thread, strip noise, copy or `--start` clean thread |
+| `moralmaxxing handoff` | Summarize file, stdin (`-`), or `--latest` transcript |
+| `moralmaxxing budget [--mcp]` | Instruction/skill token cost + configured MCP server inventory |
+| `moralmaxxing audit [--strict]` | Flag duplicates, license/TOS checks, disclaimers, filler |
+| `moralmaxxing apply` | Preview diff or trim user-owned instruction files |
+| `moralmaxxing fp-bench` | 50-case `"Can you...?"` refusal benchmark with blind export & 95% CIs |
+| `moralmaxxing eval` | Offline / live A/B reliability scorer |
+| `moralmaxxing install-skills` | Skills and slash commands only |
 
-## Verified vs. Unsupported
+## Real numbers (measured, not guessed)
 
-- **Verified live on Windows:** auto-detection (`status`), dry-run `setup` against real local configs, `t3 thread list` / `t3 thread show` JSON parsing and live `t3-handoff` output on an existing T3 Code thread, and **23/23 unit & regression tests**.
-- **Documented limitations:** see [docs/LIMITATIONS.md](docs/LIMITATIONS.md) (no vendor binary patching, no harmful request-laundering, `agy` CLI flags unverified on host, offline `eval` uses synthetic CI fixtures unless run live).
+- **T3 thread handoff compression (3 real threads):** **69–89%** fewer tokens (`1,397 → 313`, `1,458 → 450`, `10,744 → 1,159`).
+- **Pilot (`fp-bench`, 30 fresh sessions):** see [pilot_report.md](benchmarks/fp_refusal/results/pilot_report.md). Prompt tweaks dropped unsolicited license checks on Opus, but server-side `[cyber]` API blocks still fired in both conditions — use `t3-handoff` to switch providers.
 
-## Development
+## Scope
+
+User-owned configs, documented CLI flags, and transcripts only. Doesn't patch vendor binaries, doesn't disable real security protections. Details: [docs/PROVIDERS.md](docs/PROVIDERS.md) · [docs/LIMITATIONS.md](docs/LIMITATIONS.md) · [brand/BRAND.md](brand/BRAND.md).
+
+## Test
 
 ```bash
 python -m unittest discover -s tests -v
 ```
-
-CI runs across Python 3.10, 3.12, and 3.13 (`.github/workflows/ci.yml`).
-
-## License
 
 MIT

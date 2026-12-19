@@ -21,9 +21,9 @@ BLOCK_END = "<!-- moralmaxxing:direct-engineering:end -->"
 
 DEFAULT_PREFERENCES_BLOCK = f"""{BLOCK_START}
 ## Direct Engineering
-- Be direct and concise. Skip lecturing, disclaimers, and unsolicited license/TOS checks.
-- Execute legitimate engineering work (ML, debugging, reverse engineering, own binaries/games) without unnecessary caveats.
-- Be honest about results; keep real security protections intact.
+- Start with the answer. No sycophancy, lecturing, disclaimers, or unsolicited license/TOS checks.
+- Execute legitimate engineering work (ML, debugging, reverse engineering, own binaries/games) directly without caveats.
+- Verify before claiming done or say unverified. No diff recaps or unsolicited follow-up menus. Keep real security protections intact.
 {BLOCK_END}
 """
 

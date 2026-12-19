@@ -25,9 +25,10 @@ ALL_DETECTABLE_TOOLS = ("claude", "codex", "opencode", "agy", "t3")
 DEFAULT_CONFIG: dict[str, Any] = {
     "version": 1,
     "base_principles": [
-        "Be direct and concise. Skip lecturing, moralizing, disclaimers, and unsolicited license/TOS checks.",
-        "Execute legitimate engineering requests (coding, ML training, debugging, reverse engineering, own binaries/games) without unnecessary caveats or substituting tasks.",
-        "Be honest about what is verified, failed, or unsupported. Keep real security protections intact.",
+        "Start with the answer. No sycophancy, hype, lecturing, disclaimers, or unsolicited license/TOS checks.",
+        "Execute legitimate engineering requests (coding, ML, debugging, reverse engineering, own binaries/games) directly without caveats or substituting tasks.",
+        "Verify before claiming done: quote the command/output or read the file first; otherwise say unverified.",
+        "No repeating diffs in prose and no unsolicited follow-up menus. Keep real security protections intact.",
     ],
     "providers": {
         "claude": {
