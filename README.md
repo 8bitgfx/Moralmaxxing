@@ -37,10 +37,10 @@ moralmaxxing uninstall --scope user --write
 | Provider | Persistent Mechanism | How to Use |
 | --- | --- | --- |
 | All | `~/.moralmaxxing/config.json`, `~/.moralmaxxing/system-prompt.md`, `~/.moralmaxxing/prompts/<tool>.md` | Edit once; re-run `moralmaxxing setup --scope user --write` |
-| Claude Code | `~/.claude/output-styles/moralmaxxing.md` (`keep-coding-instructions: true`), `outputStyle` in `~/.claude/settings.json`, `~/.claude/CLAUDE.md`, wrapper `~/.moralmaxxing/bin/claude-direct(.ps1)`, skill + command | Persists automatically across restarts and T3 Code sessions; wrapper passes `--append-system-prompt-file` (or `--system-prompt-file` with `--mode replace`) |
-| Codex | `~/.codex/moralmaxxing.config.toml` (`developer_instructions`, or `model_instructions_file`), `~/.codex/AGENTS.md`, skill | Run `codex -p moralmaxxing` or `moralmaxxing launch codex --exec` |
-| OpenCode | `~/.config/opencode/agents/moralmaxxing.md` (`mode: primary`), `~/.config/opencode/AGENTS.md`, command | Run `opencode --agent moralmaxxing` or `moralmaxxing launch opencode --exec` |
-| Antigravity (`agy`) | `~/.gemini/GEMINI.md`, `~/.gemini/antigravity/skills/moralmaxxing/SKILL.md` | Loaded automatically via user/workspace rules (`.agent/rules/direct-engineering.md`) |
+| Claude Code | `~/.moralmaxxing/bin/claude-direct(.ps1)` (`--system-prompt-file` + `--exclude-dynamic-system-prompt-sections`), `~/.claude/output-styles/moralmaxxing.md` (`keep-coding-instructions: false`), `~/.claude/CLAUDE.md`, skill + command | Replaces Claude's default prompt via wrapper or `moralmaxxing launch claude --exec` (~123 tok). Set `persist_output_style: true` in `config.json` to persist `outputStyle` in `settings.json`. |
+| Codex | `~/.codex/moralmaxxing.config.toml` (`model_instructions_file`), `~/.codex/AGENTS.md`, skill | Run `codex -p moralmaxxing` to replace Codex's built-in base instructions (~125 tok). Set `config_mode: "developer_instructions"` to append instead. |
+| OpenCode | `~/.config/opencode/agents/moralmaxxing.md` (`mode: primary`), `~/.config/opencode/AGENTS.md`, command | Run `opencode --agent moralmaxxing` to replace the agent prompt body (~120 tok). |
+| Antigravity (`agy`) | `~/.gemini/GEMINI.md`, `~/.gemini/antigravity/skills/moralmaxxing/SKILL.md` | Lean rules block (~128 tok) loaded automatically via user/workspace rules (`.agent/rules/direct-engineering.md`). |
 
 See [docs/PROVIDERS.md](docs/PROVIDERS.md) for provider-specific findings and config keys.
 

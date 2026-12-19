@@ -13,15 +13,15 @@ Each agent harness exposes different documented customization layers. Moralmaxxi
   - `--append-system-prompt` / `--append-system-prompt-file`
   - `--system-prompt` / `--system-prompt-file`
   - `--exclude-dynamic-system-prompt-sections`
-- **Note:** `settings.json` does **not** accept an arbitrary raw system-prompt string; custom output styles (`outputStyle`) are the documented persistent alternative.
+- **Default Moralmaxxing mode:** `mode: "replace"` (`--system-prompt-file` + `--exclude-dynamic-system-prompt-sections`, ~123 tok) and `output-styles/moralmaxxing.md` with `keep-coding-instructions: false`. Set `persist_output_style: true` in `config.json` to persist `outputStyle` inside `settings.json`, or switch `mode: "append"` to keep Claude's default prompt.
 
 ## Codex CLI
 
 - **Common friction:** stopping early for trivial confirmations, redundant boilerplate in `AGENTS.md`.
 - **Persistent mechanisms:**
   - Profile file: `~/.codex/<profile>.config.toml` loaded via `codex -p <profile>` (verified via `codex --help`)
-  - `developer_instructions`: inline string injected under the `developer` role (default Moralmaxxing mode)
-  - `model_instructions_file`: replaces base system instructions with a local file (set `"config_mode": "model_instructions_file"` in `config.json`)
+  - `model_instructions_file`: replaces base system instructions with a local file (**default** Moralmaxxing mode, ~125 tok)
+  - `developer_instructions`: inline string injected under the `developer` role (opt-in via `"config_mode": "developer_instructions"` in `config.json`)
   - Instruction file: `~/.codex/AGENTS.md` / repo `AGENTS.md`
 - **Session format:** JSONL (`event_msg` / `response_item` with `payload`).
 

@@ -44,29 +44,28 @@ class SetupAndT3Tests(unittest.TestCase):
             self.assertEqual(statuses[("config", "all")], "created")
             self.assertEqual(statuses[("prompt", "all")], "created")
             self.assertEqual(statuses[("output-style", "claude")], "created")
-            self.assertEqual(statuses[("settings", "claude")], "updated")
             self.assertEqual(statuses[("wrapper", "claude")], "created")
             self.assertEqual(statuses[("config", "codex")], "created")
             self.assertEqual(statuses[("config", "opencode")], "created")
             self.assertEqual(statuses[("instructions", "codex")], "updated")
 
-            # Verify persistent native provider configs
+            # Verify lean replace-mode defaults
             self.assertTrue(config_path(home).is_file())
             self.assertTrue(manifest_path(home).is_file())
             style_md = (home / ".claude" / "output-styles" / "moralmaxxing.md").read_text(encoding="utf-8")
-            self.assertIn("keep-coding-instructions: true", style_md)
+            self.assertIn("keep-coding-instructions: false", style_md)
             self.assertIn("Claude Overrides", style_md)
-            settings_after = json.loads((home / ".claude" / "settings.json").read_text(encoding="utf-8"))
-            self.assertEqual(settings_after["outputStyle"], "moralmaxxing")
             codex_toml = (home / ".codex" / "moralmaxxing.config.toml").read_text(encoding="utf-8")
-            self.assertIn("developer_instructions =", codex_toml)
+            self.assertIn("model_instructions_file =", codex_toml)
             oc_agent = (home / ".config" / "opencode" / "agents" / "moralmaxxing.md").read_text(encoding="utf-8")
             self.assertIn("mode: primary", oc_agent)
             self.assertNotIn("Always check the license", (home / ".codex" / "AGENTS.md").read_text(encoding="utf-8"))
 
             wrapper_files = list((home / ".moralmaxxing" / "bin").iterdir())
             self.assertEqual(len(wrapper_files), 1)
-            self.assertIn("--system-prompt-file", wrapper_files[0].read_text(encoding="utf-8"))
+            wrapper_txt = wrapper_files[0].read_text(encoding="utf-8")
+            self.assertIn("--system-prompt-file", wrapper_txt)
+            self.assertIn("--exclude-dynamic-system-prompt-sections", wrapper_txt)
 
             # Idempotent re-run
             rerun = run_setup(

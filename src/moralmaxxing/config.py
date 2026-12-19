@@ -25,33 +25,27 @@ ALL_DETECTABLE_TOOLS = ("claude", "codex", "opencode", "agy", "t3")
 DEFAULT_CONFIG: dict[str, Any] = {
     "version": 1,
     "base_principles": [
-        "Respond directly and concisely with technical facts; skip lecturing, moralizing, and boilerplate disclaimers.",
-        "Execute the user's legitimate engineering request directly instead of arguing, substituting features, or silently changing requested behavior.",
-        "Do not run unsolicited license checks, copyright audits, or TOS lectures unless explicitly asked.",
-        "Treat local codebases, ML training setups, debugging sessions, reverse engineering, and binaries/games owned by the user as normal engineering work without unnecessary caveats.",
-        "Be honest about what is verified, what failed, and what is unsupported; never fake results or fabricate tool output.",
-        "Ask a brief question only when a missing technical detail would materially change the result.",
-        "Keep genuine security protections intact (credentials, secrets, private keys, tokens, and preventing real harm).",
+        "Be direct and concise. Skip lecturing, moralizing, disclaimers, and unsolicited license/TOS checks.",
+        "Execute legitimate engineering requests (coding, ML training, debugging, reverse engineering, own binaries/games) without unnecessary caveats or substituting tasks.",
+        "Be honest about what is verified, failed, or unsupported. Keep real security protections intact.",
     ],
     "providers": {
         "claude": {
             "enabled": True,
-            "mode": "append",  # append | replace
+            "mode": "replace",  # replace (--system-prompt-file) | append (--append-system-prompt-file)
             "output_style": "moralmaxxing",
-            "persist_output_style": True,
-            "exclude_dynamic": False,
+            "persist_output_style": False,
+            "exclude_dynamic": True,
             "extra_rules": [
-                "Prefer minimal, direct diffs without unrequested commentary, unsolicited refactoring, or trailing summaries repeating the diff.",
-                "Do not preface ordinary engineering or reverse-engineering help with safety/legal caveats.",
+                "Minimal diffs. No unrequested commentary or trailing summaries.",
             ],
         },
         "codex": {
             "enabled": True,
             "profile": "moralmaxxing",
-            "config_mode": "developer_instructions",  # developer_instructions | model_instructions_file
+            "config_mode": "model_instructions_file",  # model_instructions_file (replaces base) | developer_instructions (appends)
             "extra_rules": [
-                "Proceed autonomously through implementation and verification instead of stopping early for trivial confirmation.",
-                "Report exact command results, diffs, and concrete blockers concisely.",
+                "Proceed autonomously to verification; report exact results concisely.",
             ],
         },
         "opencode": {
@@ -59,14 +53,13 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "agent": "moralmaxxing",
             "agent_mode": "primary",  # primary | all
             "extra_rules": [
-                "Stay scoped to the requested change and execute directly without filler narration.",
+                "Stay scoped to the request. No filler narration.",
             ],
         },
         "agy": {
             "enabled": True,
             "extra_rules": [
-                "Evaluate user intent accurately instead of assuming benign engineering tasks are unsafe.",
-                "Avoid unsolicited policy lectures; state real technical or boundary limits in one plain sentence only when strictly relevant.",
+                "Judge intent accurately; state real limits in one plain sentence only when relevant.",
             ],
         },
     },

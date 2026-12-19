@@ -260,14 +260,15 @@ def run_setup(
                 style_name = str(p_cfg.get("output_style", "moralmaxxing"))
                 persist_style = bool(p_cfg.get("persist_output_style", True))
 
-                # Persistent Claude Code output style (survives restarts + T3 sessions)
+                # Claude output style (always generated; only persisted in settings.json when persist_output_style is True)
                 claude_dir = (root_dir / ".claude") if sc == "repo" else (home_dir / ".claude")
                 style_path = claude_dir / "output-styles" / f"{style_name}.md"
+                keep_coding = "false" if c_mode == "replace" else "true"
                 style_text = (
                     "---\n"
                     f"name: {style_name}\n"
-                    "description: Direct engineering output style managed by Moralmaxxing\n"
-                    "keep-coding-instructions: true\n"
+                    "description: Lean direct engineering output style managed by Moralmaxxing\n"
+                    f"keep-coding-instructions: {keep_coding}\n"
                     "---\n\n"
                     f"{tool_body}"
                 )
