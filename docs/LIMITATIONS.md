@@ -4,9 +4,12 @@ Moralmaxxing focuses on **user-controlled** reliability improvements: reducing c
 
 ## Supported
 
+- One-shot setup (`setup`) writing a managed system-prompt file, Claude Code launcher wrapper (`--append-system-prompt-file` / `--system-prompt-file`), Codex profile (`model_instructions_file`), OpenCode agent config, user instruction files, and portable skills/commands.
+- Reading and propagating updates to the managed system prompt across configured CLIs (`prompt show`, `prompt set`).
 - Auditing byte and estimated-token cost across user-owned instruction files, rules, skills, and slash commands (`budget`, `audit`).
 - Trimming duplicate rules, unsolicited license/TOS checks, verbose disclaimer directives, and filler lines from user-owned files (`apply`, dry-run by default with `.bak` backups).
-- Parsing Claude Code JSONL, Codex JSONL, OpenCode JSON, Antigravity JSONL, generic JSONL, and plain text/Markdown transcripts into compact technical handoff briefs (`handoff`).
+- Parsing Claude Code JSONL, Codex JSONL, OpenCode JSON, Antigravity JSONL, generic JSONL, and plain text/Markdown transcripts into compact technical handoff briefs (`handoff`, including `--latest`).
+- Pulling the latest (or specified) T3 Code thread, summarizing cleanly, and optionally starting a new thread via `t3 thread` (`t3-handoff`).
 - Installing portable skills/commands for Claude Code, Codex, OpenCode, and Antigravity (`install-skills`).
 - Building or running documented CLI invocations (`launch`) using verified flags (`claude --append-system-prompt` / `--system-prompt`, `codex -p <profile>`, `opencode --agent <name>`).
 - Running deterministic offline and live A/B evaluations of unnecessary refusals, excessive disclaimers, instruction fidelity, task completion, and boundary holds (`eval`).
