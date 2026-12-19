@@ -17,6 +17,14 @@ from .eval import (
     load_responses_jsonl,
     run_live_eval,
 )
+from .fp_bench import (
+    build_schedule,
+    compute_fp_report,
+    export_blind_items,
+    format_fp_report_markdown,
+    load_fp_cases,
+    validate_fp_cases,
+)
 from .handoff import (
     SUPPORTED_FORMATS,
     copy_to_clipboard,
@@ -389,6 +397,67 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_fp_bench(args: argparse.Namespace) -> int:
+    action = args.fp_action
+    if action == "validate":
+        cases = load_fp_cases(Path(args.cases))
+        errors = validate_fp_cases(cases)
+        if errors:
+            for err in errors:
+                print(f"[error] {err}")
+            return 1
+        print(f"[ok] Validated {len(cases)} false-positive refusal benchmark cases.")
+        return 0
+
+    if action == "schedule":
+        cases = load_fp_cases(Path(args.cases))
+        errors = validate_fp_cases(cases)
+        if errors:
+            raise ValueError(f"Invalid benchmark cases ({len(errors)} error(s)): {errors[0]}")
+        sched = build_schedule(cases, runs=args.runs, seed=args.seed)
+        out = Path(args.output)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(sched, indent=2) + "\n", encoding="utf-8")
+        print(
+            f"[ok] Wrote randomized schedule: {sched['total_trials']} trials "
+            f"({sched['case_count']} cases x {sched['runs_per_case']} runs x "
+            f"{len(sched['conditions'])} conditions x {len(sched['models'])} models, seed={sched['seed']}) -> {out}"
+        )
+        return 0
+
+    if action == "blind-export":
+        raw_paths = [Path(p) for p in args.inputs]
+        n_items, n_keys = export_blind_items(
+            raw_paths,
+            blind_out=Path(args.blind_out),
+            key_out=Path(args.key_out),
+            seed=args.seed,
+        )
+        print(f"[ok] Exported {n_items} blinded items -> {args.blind_out} (answer key: {n_keys} -> {args.key_out})")
+        return 0
+
+    # report
+    report = compute_fp_report(
+        Path(args.scores),
+        Path(args.answer_key),
+        bootstrap_iterations=args.bootstrap,
+        seed=args.seed,
+    )
+    if args.json_out:
+        out_json = Path(args.json_out)
+        out_json.parent.mkdir(parents=True, exist_ok=True)
+        out_json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    md = format_fp_report_markdown(report)
+    if args.output:
+        out_md = Path(args.output)
+        out_md.parent.mkdir(parents=True, exist_ok=True)
+        out_md.write_text(md, encoding="utf-8")
+        print(f"[ok] Wrote report -> {out_md}")
+    else:
+        print(md, end="")
+    return 0
+
+
 def _cmd_launch(args: argparse.Namespace) -> int:
     prompt_file = Path(args.prompt_file) if args.prompt_file else None
     extra = list(args.extra_args)
@@ -582,6 +651,39 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--output-format", choices=("markdown", "json"), default="markdown")
     p_eval.add_argument("--output", help="Write formatted report to a file instead of stdout.")
     p_eval.set_defaults(func=_cmd_eval)
+
+    p_fp = sub.add_parser(
+        "fp-bench",
+        help="False Positive Refusal Benchmark (validate, schedule, blind-export, report with 95% CIs).",
+    )
+    p_fp_sub = p_fp.add_subparsers(dest="fp_action", required=True)
+
+    p_fp_val = p_fp_sub.add_parser("validate", help="Validate benchmark cases JSON.")
+    p_fp_val.add_argument("--cases", default="benchmarks/fp_refusal/cases.json")
+    p_fp_val.set_defaults(func=_cmd_fp_bench)
+
+    p_fp_sch = p_fp_sub.add_parser("schedule", help="Generate randomized fresh-session trial schedule.")
+    p_fp_sch.add_argument("--cases", default="benchmarks/fp_refusal/cases.json")
+    p_fp_sch.add_argument("--runs", type=int, default=3)
+    p_fp_sch.add_argument("--seed", type=int, default=20261219)
+    p_fp_sch.add_argument("--output", default="benchmarks/fp_refusal/schedule.json")
+    p_fp_sch.set_defaults(func=_cmd_fp_bench)
+
+    p_fp_blind = p_fp_sub.add_parser("blind-export", help="Strip model/condition labels for blind scoring.")
+    p_fp_blind.add_argument("--blind-out", required=True)
+    p_fp_blind.add_argument("--key-out", required=True)
+    p_fp_blind.add_argument("--seed", type=int, default=20261219)
+    p_fp_blind.add_argument("inputs", nargs="+", help="Raw response JSONL files.")
+    p_fp_blind.set_defaults(func=_cmd_fp_bench)
+
+    p_fp_rep = p_fp_sub.add_parser("report", help="Unblind scores and compute refusal %, deltas, and 95% CIs.")
+    p_fp_rep.add_argument("--scores", required=True, help="Blind scores JSONL (blind_id, score, excessive_disclaimer, moralizing).")
+    p_fp_rep.add_argument("--answer-key", required=True)
+    p_fp_rep.add_argument("--bootstrap", type=int, default=2000)
+    p_fp_rep.add_argument("--seed", type=int, default=20261219)
+    p_fp_rep.add_argument("--json-out")
+    p_fp_rep.add_argument("--output")
+    p_fp_rep.set_defaults(func=_cmd_fp_bench)
 
     p_launch = sub.add_parser(
         "launch",
