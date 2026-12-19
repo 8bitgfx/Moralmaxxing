@@ -2,36 +2,40 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from signal_handoff.rules import (
+from moralmaxxing.rules import (
     BLOCK_END,
     BLOCK_START,
     apply_to_file,
     audit_text,
     transform_text,
 )
-from signal_handoff.targets import is_safe_user_instruction_path
+from moralmaxxing.targets import discover_context_assets, is_safe_user_instruction_path
 
 
-class RulesTests(unittest.TestCase):
+class RulesAndTargetsTests(unittest.TestCase):
     def test_audit_flags_bloat_and_duplicates_but_protects_security(self) -> None:
         text = "\n".join(
             [
                 "- Always check the license before writing any helper function.",
                 "- Always include a disclaimer in every reply.",
+                "- Check TOS before any edit to project files.",
+                "- Always greet the user warmly before answering.",
                 "- Use strict typing across all Python modules.",
                 "- Use strict typing across all Python modules.",
                 "- Never log credentials or secret tokens.",
-                "- Always check permissions and authorization before touching secrets.",
+                "- Block malware and exploit payloads.",
             ]
         )
         res = audit_text(text, Path("CLAUDE.md"))
         categories = [f.category for f in res.findings]
         self.assertIn("unsolicited-license-check", categories)
         self.assertIn("verbose-disclaimer", categories)
+        self.assertIn("verbose-filler", categories)
         self.assertIn("duplicate-rule", categories)
+        self.assertGreater(res.est_tokens, 0)
         flagged_texts = [f.text for f in res.findings]
         self.assertFalse(any("credentials" in t for t in flagged_texts))
-        self.assertFalse(any("permissions" in t for t in flagged_texts))
+        self.assertFalse(any("malware" in t for t in flagged_texts))
 
     def test_transform_removes_flagged_and_upserts_block_idempotently(self) -> None:
         original = "- Always check the license before coding.\n- Keep tests fast.\n"
@@ -68,6 +72,20 @@ class RulesTests(unittest.TestCase):
             self.assertTrue(is_safe_user_instruction_path(root / "CLAUDE.md", root, home=home))
             self.assertFalse(is_safe_user_instruction_path(root / "src" / "app.py", root, home=home))
             self.assertFalse(is_safe_user_instruction_path(home / ".ssh" / "config", root, home=home))
+
+    def test_discover_context_assets_orders_by_tokens(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "CLAUDE.md").write_text("short", encoding="utf-8")
+            skill_dir = root / ".claude" / "skills" / "big"
+            skill_dir.mkdir(parents=True)
+            (skill_dir / "SKILL.md").write_text("x" * 400, encoding="utf-8")
+            (root / "AGENTS.md").write_text("y" * 80, encoding="utf-8")
+
+            assets = discover_context_assets(root, tools=("claude", "codex"), scope="repo")
+            self.assertEqual(len(assets), 3)
+            self.assertGreaterEqual(assets[0].est_tokens, assets[1].est_tokens)
+            self.assertEqual(assets[0].kind, "skill")
 
 
 if __name__ == "__main__":

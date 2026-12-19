@@ -4,11 +4,11 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from signal_handoff.cli import main
+from moralmaxxing.cli import main
 
 
 class CliTests(unittest.TestCase):
-    def test_audit_and_apply_end_to_end(self) -> None:
+    def test_audit_budget_and_apply_end_to_end(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             agents = root / "AGENTS.md"
@@ -19,6 +19,12 @@ class CliTests(unittest.TestCase):
                 rc = main(["audit", "--root", str(root), "--tools", "codex", "--strict"])
             self.assertEqual(rc, 1)
             self.assertIn("unsolicited-license-check", buf.getvalue())
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = main(["budget", "--root", str(root), "--tools", "codex"])
+            self.assertEqual(rc, 0)
+            self.assertIn("TOTAL (1 file(s))", buf.getvalue())
 
             buf = io.StringIO()
             with redirect_stdout(buf):

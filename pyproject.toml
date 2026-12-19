@@ -3,16 +3,16 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "signal-handoff"
+name = "moralmaxxing"
 version = "0.1.0"
-description = "Trim bloated user-owned AI instruction files and generate concise, noise-free technical context handoffs for Claude Code, Codex, OpenCode, Antigravity, and T3 Code."
+description = "Trim bloated AI instruction files, audit context token overhead, and generate clean technical handoffs for Claude Code, Codex, OpenCode, Antigravity, and T3 Code."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = []
 
 [project.scripts]
-signal-handoff = "signal_handoff.cli:main"
+moralmaxxing = "moralmaxxing.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

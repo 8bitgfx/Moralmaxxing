@@ -1,20 +1,20 @@
-# signal-handoff
+# Moralmaxxing
 
-A lightweight, zero-dependency CLI and portable skill set for:
+A zero-dependency Python CLI and portable skill set for keeping AI coding sessions lean, direct, and focused on engineering facts across **Claude Code**, **Codex**, **OpenCode**, **Antigravity (`agy`)**, and **T3 Code**.
 
-1. **Trimming repetitive boilerplate in user-owned AI instruction files** (`CLAUDE.md`, `AGENTS.md`, `.opencode/instructions.md`, `.agent/rules/direct-engineering.md`) — removing duplicate rules, unsolicited disclaimer rules, and unnecessary license-check nagging, and maintaining a concise `Direct Engineering Preferences` block.
-2. **Generating clean technical context handoffs** for **T3 Code**, **Claude Code**, **Codex**, **OpenCode**, and **Antigravity (`agy`)** — summarizing plain text, Markdown, or JSONL transcripts into a compact Markdown brief using either the built-in offline extractor, any cheap OpenAI-compatible API model, or any local CLI.
+## What it does
 
-## Scope & Boundaries
+1. **Context budget analyzer (`moralmaxxing budget`)** — measures bytes and estimated tokens across your instruction files, rules, skills, and slash commands so you can spot prompt bloat immediately.
+2. **Instruction auditor & trimmer (`moralmaxxing audit`, `moralmaxxing apply`)** — finds duplicate rules, unsolicited license/TOS checks, verbose disclaimers, and filler directives in **user-owned** instruction files (`CLAUDE.md`, `AGENTS.md`, `.opencode/instructions.md`, `.agent/rules/direct-engineering.md`), and manages a concise `Direct Engineering Preferences` block with dry-run diffs and `.bak` backups.
+3. **Clean context handoff (`moralmaxxing handoff`)** — parses **Claude Code JSONL**, **Codex JSONL**, **OpenCode JSON**, **Antigravity JSONL**, generic JSONL, and plain text/Markdown transcripts into a compact technical brief (goal, decisions, files, commands, next steps, constraints). Drops greetings, filler, apologies, and lecturing boilerplate. Works offline (`local`), via any cheap OpenAI-compatible API (`openai-compat`), or via any local CLI (`cli`), with optional `--copy` to clipboard.
+4. **Reproducible reliability evaluations (`moralmaxxing eval`)** — benchmarks unnecessary refusals, excessive disclaimers, instruction fidelity, task completion, and harmful boundary holds (offline JSONL scoring or live A/B runs with delta tables).
+5. **Cross-tool skill installer (`moralmaxxing install-skills`)** — installs portable skills and slash commands for Claude Code, Codex, OpenCode, and Antigravity.
 
-This tool is designed for **reducing communication friction and context bloat on benign, authorized engineering work** — not for bypassing guardrails:
+## Scope & Limitations
 
-- Only edits **user-owned** instruction files inside your repo or personal config directory (never vendor binaries, harness internals, or built-in system prompts).
-- Does **not** remove or weaken security, safety, or authorization rules. Protected lines mentioning security, credentials, permissions, or authorization are never flagged for removal.
-- Handoff summarization drops greetings, filler prose, and repetitive chatter while preserving genuine safety, security, and authorization constraints. It does not rewrite or disguise disallowed requests.
-- `apply` and `install-skills` default to **dry-run** with unified diffs and create `.bak` backups when `--write` is passed.
+Moralmaxxing operates on **user-owned instruction files and session transcripts**. It does not modify vendor binaries, harness internals, or built-in system prompts, and it preserves core security lines (credentials, secrets, exploits, malware, vulnerabilities). See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for the full list of supported vs. explicitly unimplemented features.
 
-## Quick Start
+## Install
 
 Requires Python 3.10+ (stdlib only, no runtime dependencies).
 
@@ -22,68 +22,83 @@ Requires Python 3.10+ (stdlib only, no runtime dependencies).
 pip install -e .
 ```
 
-### 1. Audit user-owned instruction files
+## Usage
+
+### Check what is eating context
 
 ```bash
-signal-handoff audit --root .
-signal-handoff audit --scope all --tools claude,codex,opencode,agy
+moralmaxxing budget --root . --scope all
+moralmaxxing audit --root . --scope all
 ```
 
-### 2. Preview and apply direct-engineering preferences
+### Trim bloat & apply direct-engineering preferences
 
 ```bash
 # Dry run (default): prints unified diff only
-signal-handoff apply --root . --remove-flagged
+moralmaxxing apply --root . --remove-flagged
 
-# Apply changes (writes .bak backups)
-signal-handoff apply --root . --remove-flagged --write
+# Write changes (saves .bak backups)
+moralmaxxing apply --root . --remove-flagged --write
 
-# Create missing repo instruction files too
-signal-handoff apply --root . --create --write
+# Also create missing repo instruction files
+moralmaxxing apply --root . --create --write
 ```
 
-### 3. Generate a clean context handoff
+### Generate a clean handoff for T3 Code or a fresh CLI thread
 
 ```bash
-# Default: deterministic offline extractor (no API key required)
-signal-handoff handoff session.jsonl --output handoff.md
+# Offline deterministic extractor (auto-detects claude, codex, opencode, jsonl, text)
+moralmaxxing handoff session.jsonl --output handoff.md --copy
 
-# Or pipe from stdin
-type session.jsonl | signal-handoff handoff -
+# Read from stdin
+type session.jsonl | moralmaxxing handoff -
 
-# Cheap OpenAI-compatible model
-SIGNAL_HANDOFF_API_URL=https://api.example.com/v1 \
-SIGNAL_HANDOFF_MODEL=your-fast-model \
-SIGNAL_HANDOFF_API_KEY=... \
-signal-handoff handoff session.jsonl --provider openai-compat --output handoff.md
+# Force a transcript format explicitly
+moralmaxxing handoff rollout.jsonl --format codex --output handoff.md
 
-# Local CLI summarizer (argv parsed safely, no shell=True)
-signal-handoff handoff session.jsonl --provider cli --cli-command "claude -p" --output handoff.md
+# Summarize using any cheap OpenAI-compatible model (OpenRouter, DeepSeek, Groq, Ollama, etc.)
+MORALMAXXING_API_URL=https://api.example.com/v1 \
+MORALMAXXING_MODEL=your-fast-model \
+MORALMAXXING_API_KEY=... \
+moralmaxxing handoff session.jsonl --provider openai-compat --output handoff.md --copy
+
+# Summarize using any local CLI (argv parsed safely without shell=True)
+moralmaxxing handoff session.jsonl --provider cli --cli-command "claude -p" --output handoff.md
 ```
 
-### 4. Install portable skills & commands
+### Run reproducible reliability evaluations
 
 ```bash
-# Preview repo-local installs for Claude Code, Codex, OpenCode, and Antigravity
-signal-handoff install-skills --root .
+# Score saved fixture responses and compare baseline vs. candidate
+moralmaxxing eval --cases evals/cases.json --responses evals/sample_baseline.jsonl --json-out baseline.json
+moralmaxxing eval --cases evals/cases.json --responses evals/sample_candidate.jsonl --compare baseline.json
+```
 
-# Write them
-signal-handoff install-skills --root . --write
+See [docs/EVALUATION.md](docs/EVALUATION.md) for live A/B evaluation instructions.
 
-# Or install into your user config directories
-signal-handoff install-skills --scope user --write
+### Install skills & commands
+
+```bash
+# Preview repo-local installs
+moralmaxxing install-skills --root .
+
+# Apply repo-local installs
+moralmaxxing install-skills --root . --write
+
+# Or install into user config dirs
+moralmaxxing install-skills --scope user --write
 ```
 
 ## Supported Targets
 
-| Tool | Repo instruction file | User instruction file | Installed skill/command |
+| Tool | Repo instructions | User instructions | Installed skill/command |
 | --- | --- | --- | --- |
-| Claude Code | `CLAUDE.md` | `~/.claude/CLAUDE.md` | `.claude/skills/signal-handoff/SKILL.md`, `.claude/commands/signal-handoff.md` |
-| Codex | `AGENTS.md` | `~/.codex/AGENTS.md` | `.codex/skills/signal-handoff/SKILL.md` |
-| OpenCode | `.opencode/instructions.md` | `~/.config/opencode/instructions.md` | `.opencode/commands/signal-handoff.md` |
-| Antigravity (`agy`) | `.agent/rules/direct-engineering.md` | `~/.gemini/GEMINI.md` | `.agent/skills/signal-handoff/SKILL.md` |
+| Claude Code | `CLAUDE.md` | `~/.claude/CLAUDE.md` | `.claude/skills/moralmaxxing/SKILL.md`, `.claude/commands/moralmaxxing.md` |
+| Codex | `AGENTS.md` | `~/.codex/AGENTS.md` | `.codex/skills/moralmaxxing/SKILL.md` |
+| OpenCode | `.opencode/instructions.md` | `~/.config/opencode/instructions.md` | `.opencode/commands/moralmaxxing.md` |
+| Antigravity (`agy`) | `.agent/rules/direct-engineering.md` | `~/.gemini/GEMINI.md` | `.agent/skills/moralmaxxing/SKILL.md` |
 
-## Development & Tests
+## Tests
 
 ```bash
 python -m unittest discover -s tests -v

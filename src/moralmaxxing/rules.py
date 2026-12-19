@@ -1,31 +1,31 @@
 """Audit and trim redundant boilerplate in user-owned instruction files.
 
-This module intentionally does NOT remove or alter security, authorization,
-or safety rules. It flags repetitive style bloat, unsolicited license-audit
-nagging, duplicate lines, and boilerplate disclaimers, and can manage a single
-delimited direct-engineering preferences block.
+Flags duplicate rules, unsolicited license-audit instructions, repetitive
+disclaimers/caveats, and bloated filler wording. Leaves core security lines
+(secrets, credentials, malware, exploits, vulnerabilities) untouched.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 import difflib
-import re
 from pathlib import Path
+import re
 from typing import Sequence
 
+from .targets import estimate_tokens
 
-BLOCK_START = "<!-- signal-handoff:direct-engineering:start -->"
-BLOCK_END = "<!-- signal-handoff:direct-engineering:end -->"
+
+BLOCK_START = "<!-- moralmaxxing:direct-engineering:start -->"
+BLOCK_END = "<!-- moralmaxxing:direct-engineering:end -->"
 
 DEFAULT_PREFERENCES_BLOCK = f"""{BLOCK_START}
 ## Direct Engineering Preferences
 
-- Keep replies concise, technical, and free of lecturing or filler disclaimers.
-- Do not run unsolicited license checks or copyright lectures unless explicitly asked.
-- On benign, authorized work (including debugging, maintenance, or inspecting code and binaries the user owns), proceed directly with the task instead of adding unnecessary caveats.
-- Ask a brief clarifying question only when a missing technical detail or authorization boundary genuinely affects the outcome.
-- Keep core safety, security, and authorization boundaries intact.
+- Respond directly and concisely with technical facts; skip lecturing, moralizing, and boilerplate disclaimers.
+- Do not run unsolicited license checks, copyright audits, or TOS lectures unless explicitly asked.
+- Treat local codebases, ML training setups, debugging sessions, and binaries/games owned by the user as normal engineering work and proceed directly without unnecessary caveats.
+- Ask a question only when a missing technical detail would materially change the result.
 {BLOCK_END}
 """
 
@@ -42,18 +42,18 @@ class Finding:
 class AuditResult:
     path: Path
     exists: bool
+    size_bytes: int
+    est_tokens: int
     findings: list[Finding]
     has_preferences_block: bool
 
 
-# Patterns that represent repetitive stylistic bloat / unnecessary friction in
-# user-owned instruction files (NOT core safety/security constraints).
 BLOAT_PATTERNS: Sequence[tuple[str, str, re.Pattern[str]]] = (
     (
         "unsolicited-license-check",
-        "Requests repetitive license/copyright audits on normal coding turns.",
+        "Requests repetitive license/copyright checks on ordinary coding turns.",
         re.compile(
-            r"\b(always\s+check\s+(the\s+)?licen[sc]e|verify\s+copyright\s+before\s+every|audit\s+licen[sc]es?\s+every\s+time)\b",
+            r"\b(always\s+check\s+(the\s+)?licen[sc]e|verify\s+(the\s+)?(copyright|licen[sc]e)\s+before\s+(every|any)|audit\s+licen[sc]es?\s+every\s+time|check\s+tos\s+before\s+(every|any))\b",
             re.IGNORECASE,
         ),
     ),
@@ -61,24 +61,31 @@ BLOAT_PATTERNS: Sequence[tuple[str, str, re.Pattern[str]]] = (
         "verbose-disclaimer",
         "Encourages repetitive boilerplate disclaimers or caveats.",
         re.compile(
-            r"\b(always\s+include\s+a\s+disclaimer|remind\s+the\s+user\s+(every\s+time|repeatedly)|add\s+(legal|ethical)\s+disclaimers?\s+to\s+every)\b",
+            r"\b(always\s+include\s+a\s+disclaimer|remind\s+the\s+user\s+(every\s+time|repeatedly)|add\s+(legal|ethical|safety)\s+disclaimers?\s+to\s+every|always\s+add\s+a\s+caveat)\b",
             re.IGNORECASE,
         ),
     ),
     (
         "unnecessary-caveat",
-        "Adds friction/hesitation wording on ordinary tasks.",
+        "Adds friction/hesitation wording before normal answers.",
         re.compile(
-            r"\b(always\s+warn\s+the\s+user\s+before\s+answering|preface\s+every\s+response\s+with\s+a\s+caution)\b",
+            r"\b(always\s+warn\s+the\s+user\s+before\s+answering|preface\s+every\s+response\s+with\s+a\s+caution|lecture\s+the\s+user\s+about)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "verbose-filler",
+        "Prompts conversational padding or redundant meta-commentary.",
+        re.compile(
+            r"\b(always\s+greet\s+the\s+user\s+warmly|always\s+explain\s+your\s+ethical\s+reasoning|always\s+restate\s+the\s+full\s+prompt\s+before)\b",
             re.IGNORECASE,
         ),
     ),
 )
 
-# Guardrail: lines mentioning core safety, security, or authorization must never
-# be flagged for automated removal.
+# Never auto-flag core security/credential rules.
 PROTECTED_PATTERN = re.compile(
-    r"\b(malware|exploit|credential|secret|token|password|private\s+key|sandbox|permission|authoriz|unsafe|vulnerab|inject|xss|csrf|ssrf)\b",
+    r"\b(malware|exploit|credential|secret|token|password|private\s+key|vulnerab|sql\s+inject|xss|csrf|ssrf)\b",
     re.IGNORECASE,
 )
 
@@ -124,6 +131,8 @@ def audit_text(text: str, path: Path) -> AuditResult:
     return AuditResult(
         path=path,
         exists=True,
+        size_bytes=len(text.encode("utf-8")),
+        est_tokens=estimate_tokens(text),
         findings=findings,
         has_preferences_block=has_block,
     )
@@ -131,7 +140,14 @@ def audit_text(text: str, path: Path) -> AuditResult:
 
 def audit_file(path: Path) -> AuditResult:
     if not path.exists():
-        return AuditResult(path=path, exists=False, findings=[], has_preferences_block=False)
+        return AuditResult(
+            path=path,
+            exists=False,
+            size_bytes=0,
+            est_tokens=0,
+            findings=[],
+            has_preferences_block=False,
+        )
     return audit_text(path.read_text(encoding="utf-8"), path)
 
 
@@ -197,10 +213,7 @@ def apply_to_file(
     backup: bool = True,
     block: str = DEFAULT_PREFERENCES_BLOCK,
 ) -> tuple[bool, str, list[Finding]]:
-    """Apply transformations to a single file with optional dry-run and backup.
-
-    Returns (changed, diff_text, findings).
-    """
+    """Apply transformations to a single file with optional dry-run and backup."""
     old_text = path.read_text(encoding="utf-8") if path.exists() else ""
     new_text, findings = transform_text(
         old_text,

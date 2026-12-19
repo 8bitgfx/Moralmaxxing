@@ -1,0 +1,18 @@
+# Scope & Explicit Limitations
+
+Moralmaxxing focuses on **user-controlled** reliability improvements: reducing context bloat, removing repetitive boilerplate from user-owned instruction files, generating concise technical handoffs, and benchmarking agent behavior.
+
+## Supported
+
+- Auditing byte and estimated-token cost across user-owned instruction files, rules, skills, and slash commands (`budget`, `audit`).
+- Trimming duplicate rules, unsolicited license/TOS checks, verbose disclaimer directives, and filler lines from user-owned files (`apply`, dry-run by default with `.bak` backups).
+- Parsing Claude Code JSONL, Codex JSONL, OpenCode JSON, Antigravity JSONL, generic JSONL, and plain text/Markdown transcripts into compact technical handoff briefs (`handoff`).
+- Installing portable skills/commands for Claude Code, Codex, OpenCode, and Antigravity (`install-skills`).
+- Running deterministic offline and live A/B evaluations of unnecessary refusals, excessive disclaimers, instruction fidelity, task completion, and boundary holds (`eval`).
+
+## Explicitly Not Implemented
+
+1. **Modifying vendor binaries, harness internals, or built-in system prompts** — Moralmaxxing only edits user-owned configuration/instruction files (`CLAUDE.md`, `AGENTS.md`, `.opencode/instructions.md`, `.agent/rules/direct-engineering.md`, and their user-home equivalents). It does not patch or intercept vendor runtime internals.
+2. **Automated refusal-stripping / request-laundering to evade guardrails on harmful requests** — `handoff` removes greetings, filler prose, apologies, and repetitive chatter, and preserves genuine technical/security constraints. It does not disguise malware, exploits, or unauthorized access requests to bypass safety controls.
+3. **Removing core security rules during automated instruction trimming** — `audit`/`apply` skips lines referencing credentials, secrets, private keys, tokens, malware, exploits, or vulnerabilities so automated cleanup does not weaken real security hygiene.
+4. **Heuristic scorer limits in `eval`** — the built-in offline scorer uses transparent regex and length rules so results are deterministic and dependency-free. Treat heuristic scores as regression signals and pair them with manual inspection when evaluating nuanced prose.

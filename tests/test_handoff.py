@@ -2,22 +2,75 @@ import json
 import sys
 import unittest
 
-from signal_handoff.handoff import generate_handoff, load_transcript_text, summarize_local
+from moralmaxxing.handoff import generate_handoff, load_transcript_text, summarize_local
 
 
 class HandoffTests(unittest.TestCase):
-    def test_load_jsonl_transcript(self) -> None:
+    def test_auto_detects_claude_jsonl(self) -> None:
         raw = "\n".join(
             [
-                json.dumps({"role": "user", "content": "Fix parser bug in src/parser.py"}),
-                json.dumps({"role": "assistant", "content": [{"type": "text", "text": "Updated src/parser.py and added tests."}]}),
+                json.dumps(
+                    {
+                        "type": "user",
+                        "message": {"role": "user", "content": "Inspect loader.cpp offsets"},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "type": "assistant",
+                        "message": {
+                            "role": "assistant",
+                            "content": [
+                                {"type": "text", "text": "Updated loader.cpp with new struct offsets."},
+                                {"type": "tool_use", "name": "edit_file", "input": {"file_path": "src/loader.cpp"}},
+                                {"type": "tool_result", "content": "huge noisy payload"},
+                            ],
+                        },
+                    }
+                ),
             ]
         )
-        parsed = load_transcript_text(raw)
-        self.assertIn("user: Fix parser bug in src/parser.py", parsed)
-        self.assertIn("assistant: Updated src/parser.py", parsed)
+        parsed = load_transcript_text(raw, fmt="auto")
+        self.assertIn("user: Inspect loader.cpp offsets", parsed)
+        self.assertIn("[tool:edit_file src/loader.cpp]", parsed)
+        self.assertNotIn("huge noisy payload", parsed)
 
-    def test_summarize_local_drops_filler_and_preserves_constraints(self) -> None:
+    def test_auto_detects_codex_jsonl(self) -> None:
+        raw = "\n".join(
+            [
+                json.dumps({"type": "session_meta", "payload": {"id": "abc"}}),
+                json.dumps(
+                    {
+                        "type": "response_item",
+                        "payload": {"role": "user", "content": [{"type": "text", "text": "Train LoRA on dataset.jsonl"}]},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "type": "event_msg",
+                        "payload": {"role": "assistant", "content": "Fixed lr schedule in train.py."},
+                    }
+                ),
+            ]
+        )
+        parsed = load_transcript_text(raw, fmt="auto")
+        self.assertIn("Train LoRA on dataset.jsonl", parsed)
+        self.assertIn("Fixed lr schedule in train.py.", parsed)
+
+    def test_auto_detects_opencode_json(self) -> None:
+        raw = json.dumps(
+            {
+                "messages": [
+                    {"info": {"role": "user"}, "parts": [{"type": "text", "text": "Fix bug in api.ts"}]},
+                    {"info": {"role": "assistant"}, "parts": [{"type": "text", "text": "Updated api.ts timeout."}]},
+                ]
+            }
+        )
+        parsed = load_transcript_text(raw, fmt="auto")
+        self.assertIn("user: Fix bug in api.ts", parsed)
+        self.assertIn("assistant: Updated api.ts timeout.", parsed)
+
+    def test_summarize_local_drops_filler_and_keeps_facts(self) -> None:
         transcript = "\n".join(
             [
                 "user: Hey!",
@@ -37,7 +90,7 @@ class HandoffTests(unittest.TestCase):
         self.assertIn("## Key Decisions", out)
         self.assertIn("## Commands & Verification", out)
         self.assertIn("## Open Next Steps", out)
-        self.assertIn("## Constraints & Boundaries", out)
+        self.assertIn("## Constraints", out)
         self.assertIn("Never commit secret tokens", out)
         self.assertNotIn("I'm happy to help", out)
         self.assertNotIn("- Sure!", out)

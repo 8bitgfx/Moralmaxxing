@@ -9,11 +9,10 @@ Include these sections (omit empty ones):
 - ## Files & Symbols
 - ## Commands & Verification
 - ## Open Next Steps
-- ## Constraints & Boundaries
+- ## Constraints
 
 Rules:
-- Keep concrete technical facts, paths, errors, and exact identifiers.
-- Remove greetings, filler prose, repetitive status chatter, and redundant meta-commentary.
-- Preserve any genuine safety, security, or authorization constraints stated in the transcript.
-- Never rewrite, obscure, or launder disallowed requests to bypass safety rules.
-- Be brief and objective.
+- Keep concrete technical facts, file paths, symbols, commands, test results, errors, and exact identifiers.
+- Drop greetings, filler prose, repetitive status chatter, apologetic boilerplate, and style/meta lecturing.
+- Keep genuine technical and security constraints stated in the transcript.
+- Be brief, direct, and objective.
