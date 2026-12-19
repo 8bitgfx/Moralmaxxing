@@ -8,11 +8,13 @@ Moralmaxxing focuses on **user-controlled** reliability improvements: reducing c
 - Trimming duplicate rules, unsolicited license/TOS checks, verbose disclaimer directives, and filler lines from user-owned files (`apply`, dry-run by default with `.bak` backups).
 - Parsing Claude Code JSONL, Codex JSONL, OpenCode JSON, Antigravity JSONL, generic JSONL, and plain text/Markdown transcripts into compact technical handoff briefs (`handoff`).
 - Installing portable skills/commands for Claude Code, Codex, OpenCode, and Antigravity (`install-skills`).
+- Building or running documented CLI invocations (`launch`) using verified flags (`claude --append-system-prompt` / `--system-prompt`, `codex -p <profile>`, `opencode --agent <name>`).
 - Running deterministic offline and live A/B evaluations of unnecessary refusals, excessive disclaimers, instruction fidelity, task completion, and boundary holds (`eval`).
 
 ## Explicitly Not Implemented
 
-1. **Modifying vendor binaries, harness internals, or built-in system prompts** — Moralmaxxing only edits user-owned configuration/instruction files (`CLAUDE.md`, `AGENTS.md`, `.opencode/instructions.md`, `.agent/rules/direct-engineering.md`, and their user-home equivalents). It does not patch or intercept vendor runtime internals.
+1. **Modifying vendor binaries or harness internals** — Moralmaxxing uses only documented CLI flags (`moralmaxxing launch`) and user-owned configuration/instruction files (`CLAUDE.md`, `AGENTS.md`, `.opencode/instructions.md`, `.agent/rules/direct-engineering.md`, and their user-home equivalents). It does not patch or intercept vendor binaries or runtime internals.
+2. **Unverified `agy` CLI flags** — `agy` (Antigravity) was not installed in this environment, so `moralmaxxing launch agy` does not emit unverified system-prompt flags and instead points to `.agent/rules/direct-engineering.md` / `~/.gemini/GEMINI.md`.
 2. **Automated refusal-stripping / request-laundering to evade guardrails on harmful requests** — `handoff` removes greetings, filler prose, apologies, and repetitive chatter, and preserves genuine technical/security constraints. It does not disguise malware, exploits, or unauthorized access requests to bypass safety controls.
 3. **Removing core security rules during automated instruction trimming** — `audit`/`apply` skips lines referencing credentials, secrets, private keys, tokens, malware, exploits, or vulnerabilities so automated cleanup does not weaken real security hygiene.
 4. **Heuristic scorer limits in `eval`** — the built-in offline scorer uses transparent regex and length rules so results are deterministic and dependency-free. Treat heuristic scores as regression signals and pair them with manual inspection when evaluating nuanced prose.

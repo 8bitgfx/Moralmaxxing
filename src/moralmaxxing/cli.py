@@ -18,6 +18,7 @@ from .eval import (
 )
 from .handoff import SUPPORTED_FORMATS, copy_to_clipboard, generate_handoff
 from .installer import build_install_plan, execute_install_plan
+from .launcher import SUPPORTED_LAUNCH_TOOLS, build_launch_plan, execute_launch
 from .rules import apply_to_file, audit_file
 from .targets import SUPPORTED_TOOLS, discover_context_assets, select_targets
 
@@ -186,6 +187,33 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_launch(args: argparse.Namespace) -> int:
+    prompt_file = Path(args.prompt_file) if args.prompt_file else None
+    extra = list(args.extra_args)
+    if extra and extra[0] == "--":
+        extra = extra[1:]
+
+    plan = build_launch_plan(
+        args.tool,
+        prompt_file=prompt_file,
+        prompt_text=args.prompt,
+        mode=args.mode,
+        profile=args.profile,
+        agent=args.agent,
+        exclude_dynamic=args.exclude_dynamic,
+        extra_args=extra,
+    )
+
+    if args.exec_cmd:
+        return execute_launch(plan)
+
+    print(f"# {plan.notes}")
+    print(plan.format_command())
+    if args.print_config and plan.config_snippet:
+        print("\n" + plan.config_snippet.rstrip())
+    return 0
+
+
 def _cmd_install_skills(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
     plans = build_install_plan(root, tools=_parse_tools(args.tools), scope=args.scope)
@@ -270,6 +298,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--output", help="Write formatted report to a file instead of stdout.")
     p_eval.set_defaults(func=_cmd_eval)
 
+    p_launch = sub.add_parser(
+        "launch",
+        help="Build or run a documented CLI invocation with custom system-prompt/profile flags.",
+    )
+    p_launch.add_argument("tool", choices=SUPPORTED_LAUNCH_TOOLS, help="Target CLI tool.")
+    p_launch.add_argument("--prompt-file", help="Path to custom prompt file (default: templates/direct-engineering.md).")
+    p_launch.add_argument("--prompt", help="Inline custom prompt string (overrides --prompt-file).")
+    p_launch.add_argument("--mode", choices=("append", "replace"), default="append", help="Claude Code prompt mode.")
+    p_launch.add_argument("--profile", default="moralmaxxing", help="Codex config profile name (-p).")
+    p_launch.add_argument("--agent", default="moralmaxxing", help="OpenCode agent name (--agent).")
+    p_launch.add_argument(
+        "--exclude-dynamic",
+        action="store_true",
+        help="Pass --exclude-dynamic-system-prompt-sections to Claude Code.",
+    )
+    p_launch.add_argument("--print-config", action="store_true", help="Print profile/agent config snippet.")
+    p_launch.add_argument("--exec", dest="exec_cmd", action="store_true", help="Execute the command instead of printing it.")
+    p_launch.set_defaults(func=_cmd_launch)
+
     p_install = sub.add_parser("install-skills", help="Install portable Moralmaxxing skills/commands for coding CLIs.")
     p_install.add_argument("--root", default=".", help="Repository root (default: .)")
     p_install.add_argument("--tools", help=tools_help)
@@ -282,8 +329,20 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    passthrough: list[str] = []
+    if "--" in raw_argv:
+        sep = raw_argv.index("--")
+        passthrough = raw_argv[sep + 1 :]
+        raw_argv = raw_argv[:sep]
+
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
+    if args.command == "launch":
+        args.extra_args = passthrough
+    elif passthrough:
+        parser.error(f"unrecognized arguments after '--': {' '.join(passthrough)}")
+
     try:
         return args.func(args)
     except Exception as exc:

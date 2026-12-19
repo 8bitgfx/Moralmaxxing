@@ -7,8 +7,9 @@ A zero-dependency Python CLI and portable skill set for keeping AI coding sessio
 1. **Context budget analyzer (`moralmaxxing budget`)** — measures bytes and estimated tokens across your instruction files, rules, skills, and slash commands so you can spot prompt bloat immediately.
 2. **Instruction auditor & trimmer (`moralmaxxing audit`, `moralmaxxing apply`)** — finds duplicate rules, unsolicited license/TOS checks, verbose disclaimers, and filler directives in **user-owned** instruction files (`CLAUDE.md`, `AGENTS.md`, `.opencode/instructions.md`, `.agent/rules/direct-engineering.md`), and manages a concise `Direct Engineering Preferences` block with dry-run diffs and `.bak` backups.
 3. **Clean context handoff (`moralmaxxing handoff`)** — parses **Claude Code JSONL**, **Codex JSONL**, **OpenCode JSON**, **Antigravity JSONL**, generic JSONL, and plain text/Markdown transcripts into a compact technical brief (goal, decisions, files, commands, next steps, constraints). Drops greetings, filler, apologies, and lecturing boilerplate. Works offline (`local`), via any cheap OpenAI-compatible API (`openai-compat`), or via any local CLI (`cli`), with optional `--copy` to clipboard.
-4. **Reproducible reliability evaluations (`moralmaxxing eval`)** — benchmarks unnecessary refusals, excessive disclaimers, instruction fidelity, task completion, and harmful boundary holds (offline JSONL scoring or live A/B runs with delta tables).
-5. **Cross-tool skill installer (`moralmaxxing install-skills`)** — installs portable skills and slash commands for Claude Code, Codex, OpenCode, and Antigravity.
+4. **Documented CLI system-prompt launcher (`moralmaxxing launch`)** — prints or runs official CLI flags verified from each tool's `--help`: `claude` (`--append-system-prompt`, `--system-prompt`, `--exclude-dynamic-system-prompt-sections`), `codex` (`-p <profile>` + `model_instructions_file` TOML snippet), and `opencode` (`--agent <name>` + `.opencode/agents/<name>.md` snippet).
+5. **Reproducible reliability evaluations (`moralmaxxing eval`)** — benchmarks unnecessary refusals, excessive disclaimers, instruction fidelity, task completion, and harmful boundary holds (offline JSONL scoring or live A/B runs with delta tables).
+6. **Cross-tool skill installer (`moralmaxxing install-skills`)** — installs portable skills and slash commands for Claude Code, Codex, OpenCode, and Antigravity.
 
 ## Scope & Limitations
 
@@ -64,6 +65,25 @@ moralmaxxing handoff session.jsonl --provider openai-compat --output handoff.md 
 
 # Summarize using any local CLI (argv parsed safely without shell=True)
 moralmaxxing handoff session.jsonl --provider cli --cli-command "claude -p" --output handoff.md
+```
+
+### Launch a CLI with a custom system prompt or profile
+
+```bash
+# Claude Code: append to the default system prompt (print command)
+moralmaxxing launch claude --mode append
+
+# Claude Code: replace the session system prompt and execute directly
+moralmaxxing launch claude --mode replace --prompt-file templates/direct-engineering.md --exec
+
+# Claude Code: also pass --exclude-dynamic-system-prompt-sections
+moralmaxxing launch claude --mode append --exclude-dynamic -- --print "Summarize repo status"
+
+# Codex: print `-p <profile>` command and TOML snippet
+moralmaxxing launch codex --profile direct --print-config
+
+# OpenCode: print `--agent <name>` command and agent Markdown snippet
+moralmaxxing launch opencode --agent direct --print-config
 ```
 
 ### Run reproducible reliability evaluations
