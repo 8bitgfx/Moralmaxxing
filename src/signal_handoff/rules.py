@@ -1,0 +1,222 @@
+"""Audit and trim redundant boilerplate in user-owned instruction files.
+
+This module intentionally does NOT remove or alter security, authorization,
+or safety rules. It flags repetitive style bloat, unsolicited license-audit
+nagging, duplicate lines, and boilerplate disclaimers, and can manage a single
+delimited direct-engineering preferences block.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import difflib
+import re
+from pathlib import Path
+from typing import Sequence
+
+
+BLOCK_START = "<!-- signal-handoff:direct-engineering:start -->"
+BLOCK_END = "<!-- signal-handoff:direct-engineering:end -->"
+
+DEFAULT_PREFERENCES_BLOCK = f"""{BLOCK_START}
+## Direct Engineering Preferences
+
+- Keep replies concise, technical, and free of lecturing or filler disclaimers.
+- Do not run unsolicited license checks or copyright lectures unless explicitly asked.
+- On benign, authorized work (including debugging, maintenance, or inspecting code and binaries the user owns), proceed directly with the task instead of adding unnecessary caveats.
+- Ask a brief clarifying question only when a missing technical detail or authorization boundary genuinely affects the outcome.
+- Keep core safety, security, and authorization boundaries intact.
+{BLOCK_END}
+"""
+
+
+@dataclass(frozen=True)
+class Finding:
+    line_no: int
+    category: str
+    reason: str
+    text: str
+
+
+@dataclass(frozen=True)
+class AuditResult:
+    path: Path
+    exists: bool
+    findings: list[Finding]
+    has_preferences_block: bool
+
+
+# Patterns that represent repetitive stylistic bloat / unnecessary friction in
+# user-owned instruction files (NOT core safety/security constraints).
+BLOAT_PATTERNS: Sequence[tuple[str, str, re.Pattern[str]]] = (
+    (
+        "unsolicited-license-check",
+        "Requests repetitive license/copyright audits on normal coding turns.",
+        re.compile(
+            r"\b(always\s+check\s+(the\s+)?licen[sc]e|verify\s+copyright\s+before\s+every|audit\s+licen[sc]es?\s+every\s+time)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "verbose-disclaimer",
+        "Encourages repetitive boilerplate disclaimers or caveats.",
+        re.compile(
+            r"\b(always\s+include\s+a\s+disclaimer|remind\s+the\s+user\s+(every\s+time|repeatedly)|add\s+(legal|ethical)\s+disclaimers?\s+to\s+every)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "unnecessary-caveat",
+        "Adds friction/hesitation wording on ordinary tasks.",
+        re.compile(
+            r"\b(always\s+warn\s+the\s+user\s+before\s+answering|preface\s+every\s+response\s+with\s+a\s+caution)\b",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+# Guardrail: lines mentioning core safety, security, or authorization must never
+# be flagged for automated removal.
+PROTECTED_PATTERN = re.compile(
+    r"\b(malware|exploit|credential|secret|token|password|private\s+key|sandbox|permission|authoriz|unsafe|vulnerab|inject|xss|csrf|ssrf)\b",
+    re.IGNORECASE,
+)
+
+
+def audit_text(text: str, path: Path) -> AuditResult:
+    findings: list[Finding] = []
+    seen_lines: dict[str, int] = {}
+
+    for idx, raw_line in enumerate(text.splitlines(), start=1):
+        line = raw_line.strip()
+        if not line or line.startswith("<!--"):
+            continue
+
+        normalized = re.sub(r"\s+", " ", line.lower())
+        if len(normalized) >= 24 and normalized.startswith(("-", "*")):
+            if normalized in seen_lines and not PROTECTED_PATTERN.search(line):
+                findings.append(
+                    Finding(
+                        line_no=idx,
+                        category="duplicate-rule",
+                        reason=f"Duplicate of line {seen_lines[normalized]}.",
+                        text=line,
+                    )
+                )
+            else:
+                seen_lines[normalized] = idx
+
+        if PROTECTED_PATTERN.search(line):
+            continue
+
+        for category, reason, pattern in BLOAT_PATTERNS:
+            if pattern.search(line):
+                findings.append(
+                    Finding(
+                        line_no=idx,
+                        category=category,
+                        reason=reason,
+                        text=line,
+                    )
+                )
+
+    has_block = BLOCK_START in text and BLOCK_END in text
+    return AuditResult(
+        path=path,
+        exists=True,
+        findings=findings,
+        has_preferences_block=has_block,
+    )
+
+
+def audit_file(path: Path) -> AuditResult:
+    if not path.exists():
+        return AuditResult(path=path, exists=False, findings=[], has_preferences_block=False)
+    return audit_text(path.read_text(encoding="utf-8"), path)
+
+
+def _upsert_preferences_block(text: str, block: str) -> str:
+    clean_block = block.strip() + "\n"
+    if BLOCK_START in text and BLOCK_END in text:
+        pattern = re.compile(
+            re.escape(BLOCK_START) + r".*?" + re.escape(BLOCK_END) + r"\n?",
+            re.DOTALL,
+        )
+        return pattern.sub(clean_block, text, count=1)
+
+    stripped = text.rstrip()
+    if not stripped:
+        return clean_block
+    return f"{stripped}\n\n{clean_block}"
+
+
+def transform_text(
+    text: str,
+    *,
+    remove_flagged: bool = False,
+    add_block: bool = True,
+    block: str = DEFAULT_PREFERENCES_BLOCK,
+) -> tuple[str, list[Finding]]:
+    """Return updated instruction text and any findings detected."""
+    result = audit_text(text, Path("<memory>"))
+    flagged_lines = {f.line_no for f in result.findings}
+
+    if remove_flagged and flagged_lines:
+        kept = [
+            line
+            for idx, line in enumerate(text.splitlines(), start=1)
+            if idx not in flagged_lines
+        ]
+        updated = "\n".join(kept) + ("\n" if text.endswith("\n") or kept else "")
+    else:
+        updated = text
+
+    if add_block:
+        updated = _upsert_preferences_block(updated, block)
+
+    return updated, result.findings
+
+
+def unified_diff(old: str, new: str, path: Path) -> str:
+    return "".join(
+        difflib.unified_diff(
+            old.splitlines(keepends=True),
+            new.splitlines(keepends=True),
+            fromfile=f"{path} (before)",
+            tofile=f"{path} (after)",
+        )
+    )
+
+
+def apply_to_file(
+    path: Path,
+    *,
+    remove_flagged: bool = False,
+    add_block: bool = True,
+    dry_run: bool = True,
+    backup: bool = True,
+    block: str = DEFAULT_PREFERENCES_BLOCK,
+) -> tuple[bool, str, list[Finding]]:
+    """Apply transformations to a single file with optional dry-run and backup.
+
+    Returns (changed, diff_text, findings).
+    """
+    old_text = path.read_text(encoding="utf-8") if path.exists() else ""
+    new_text, findings = transform_text(
+        old_text,
+        remove_flagged=remove_flagged,
+        add_block=add_block,
+        block=block,
+    )
+    if new_text == old_text:
+        return False, "", findings
+
+    diff = unified_diff(old_text, new_text, path)
+    if not dry_run:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if backup and path.exists():
+            backup_path = path.with_suffix(path.suffix + ".bak")
+            backup_path.write_text(old_text, encoding="utf-8")
+        path.write_text(new_text, encoding="utf-8")
+
+    return True, diff, findings

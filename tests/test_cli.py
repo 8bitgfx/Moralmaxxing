@@ -1,0 +1,48 @@
+from contextlib import redirect_stdout
+import io
+from pathlib import Path
+import tempfile
+import unittest
+
+from signal_handoff.cli import main
+
+
+class CliTests(unittest.TestCase):
+    def test_audit_and_apply_end_to_end(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            agents = root / "AGENTS.md"
+            agents.write_text("- Always check the license before coding.\n", encoding="utf-8")
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = main(["audit", "--root", str(root), "--tools", "codex", "--strict"])
+            self.assertEqual(rc, 1)
+            self.assertIn("unsolicited-license-check", buf.getvalue())
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = main(["apply", "--root", str(root), "--tools", "codex", "--remove-flagged", "--write"])
+            self.assertEqual(rc, 0)
+            self.assertNotIn("Always check the license", agents.read_text(encoding="utf-8"))
+
+    def test_handoff_writes_output_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            transcript = root / "chat.txt"
+            out = root / "handoff.md"
+            transcript.write_text(
+                "user: Fix test failure in tests/test_app.py\n"
+                "assistant: Fixed timeout bug and kept auth checks intact.\n",
+                encoding="utf-8",
+            )
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = main(["handoff", str(transcript), "--output", str(out)])
+            self.assertEqual(rc, 0)
+            self.assertTrue(out.exists())
+            self.assertIn("tests/test_app.py", out.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()
