@@ -1,10 +1,11 @@
 ---
-description: Audit context bloat, trim user-owned instruction files, or generate a clean technical handoff.
+description: Read/update user-owned system prompts across CLIs, run one-shot setup, or perform a clean T3 Code handoff.
 ---
 
-Run `moralmaxxing` for `$ARGUMENTS`:
+Use `moralmaxxing` for `$ARGUMENTS`:
 
-- Inspect token overhead with `moralmaxxing budget --root . --scope all`.
-- Preview instruction updates with `moralmaxxing apply --root . --remove-flagged` before adding `--write`.
-- Summarize session transcripts with `moralmaxxing handoff <path-or--> [--format auto] [--copy]`.
-- Edit only user-owned instruction files; do not modify vendor binaries or harness internals.
+1. Read active system prompt configs: `moralmaxxing prompt show --scope user` and `moralmaxxing budget --root . --scope all`.
+2. Update and propagate a direct system prompt across Claude Code wrapper, Codex profile, and OpenCode agent: `moralmaxxing prompt set --scope user --file <path> --write` (or one-shot `moralmaxxing setup --scope user --write`).
+3. Launch with documented CLI flags: `moralmaxxing launch claude|codex|opencode [--mode append|replace] [--exec]`.
+4. Clean automatic T3 Code handoff: `moralmaxxing t3-handoff --project . [--provider local|openai-compat|cli] [--start] [--copy]`.
+5. Latest local CLI transcript handoff: `moralmaxxing handoff --latest [--copy]`.

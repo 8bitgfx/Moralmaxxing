@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 import re
 import shlex
 import shutil
@@ -55,12 +56,20 @@ _NOISE_PATTERNS = (
         re.IGNORECASE,
     ),
     re.compile(
-        r"^(as an ai( language model)?|i'm happy to help|let me know if you need anything else|hope this helps)\b",
+        r"^(as an? (responsible )?ai( language model)?|i'm happy to help|let me know if you need anything else|hope this helps)\b",
         re.IGNORECASE,
     ),
-    re.compile(r"^(great question|awesome|no problem|you're welcome|my apologies)[!.,\s]*$", re.IGNORECASE),
+    re.compile(r"^(great question|awesome|no problem|you're welcome|my apologies|sorry for the confusion)\b", re.IGNORECASE),
     re.compile(
-        r"^(i should remind you|as a reminder|please note that it's important to follow all)\b",
+        r"^(i should (note|remind you)|as a reminder|please note that it'?s important to remember|please ensure you comply with all applicable laws)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"^(always make sure you have explicit permission|please remember to check the licen[sc]e|let me clarify my previous response)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"^(i apologize for (the|my) earlier (refusal|mistake|overreaction|hesitation)|sorry for refusing earlier)\b",
         re.IGNORECASE,
     ),
 )
@@ -443,6 +452,45 @@ def copy_to_clipboard(text: str) -> bool:
         proc = subprocess.run([exe, *cmd[1:]], input=text, text=True, check=False)
         return proc.returncode == 0
     return False
+
+
+def find_latest_transcript(
+    *,
+    search_dirs: Iterable[Path] | None = None,
+    home: Path | None = None,
+) -> Path:
+    """Return the most recently modified transcript file (.jsonl/.json/.md/.txt)."""
+    home_dir = (home or Path.home()).resolve()
+    candidates_dirs = (
+        [Path(d).resolve() for d in search_dirs]
+        if search_dirs
+        else [
+            home_dir / ".claude" / "projects",
+            home_dir / ".codex" / "sessions",
+            home_dir / ".local" / "share" / "opencode",
+        ]
+    )
+
+    newest: tuple[float, Path] | None = None
+    allowed_ext = {".jsonl", ".json", ".md", ".txt"}
+    for base in candidates_dirs:
+        if not base.is_dir():
+            continue
+        for item in base.rglob("*"):
+            if not item.is_file() or item.suffix.lower() not in allowed_ext:
+                continue
+            try:
+                mtime = item.stat().st_mtime
+            except OSError:
+                continue
+            if newest is None or mtime > newest[0]:
+                newest = (mtime, item)
+
+    if newest is None:
+        raise FileNotFoundError(
+            "No transcript files found. Pass an explicit file path or --dir <folder>."
+        )
+    return newest[1]
 
 
 def generate_handoff(

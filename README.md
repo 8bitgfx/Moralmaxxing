@@ -1,122 +1,74 @@
 # Moralmaxxing
 
-A zero-dependency Python CLI and portable skill set for keeping AI coding sessions lean, direct, and focused on engineering facts across **Claude Code**, **Codex**, **OpenCode**, **Antigravity (`agy`)**, and **T3 Code**.
+One-shot setup, system-prompt config management, instruction bloat trimming, and clean T3 Code handoffs for **Claude Code**, **Codex**, **OpenCode**, **Antigravity (`agy`)**, and **T3 Code**.
 
-## What it does
-
-1. **Context budget analyzer (`moralmaxxing budget`)** — measures bytes and estimated tokens across your instruction files, rules, skills, and slash commands so you can spot prompt bloat immediately.
-2. **Instruction auditor & trimmer (`moralmaxxing audit`, `moralmaxxing apply`)** — finds duplicate rules, unsolicited license/TOS checks, verbose disclaimers, and filler directives in **user-owned** instruction files (`CLAUDE.md`, `AGENTS.md`, `.opencode/instructions.md`, `.agent/rules/direct-engineering.md`), and manages a concise `Direct Engineering Preferences` block with dry-run diffs and `.bak` backups.
-3. **Clean context handoff (`moralmaxxing handoff`)** — parses **Claude Code JSONL**, **Codex JSONL**, **OpenCode JSON**, **Antigravity JSONL**, generic JSONL, and plain text/Markdown transcripts into a compact technical brief (goal, decisions, files, commands, next steps, constraints). Drops greetings, filler, apologies, and lecturing boilerplate. Works offline (`local`), via any cheap OpenAI-compatible API (`openai-compat`), or via any local CLI (`cli`), with optional `--copy` to clipboard.
-4. **Documented CLI system-prompt launcher (`moralmaxxing launch`)** — prints or runs official CLI flags verified from each tool's `--help`: `claude` (`--append-system-prompt`, `--system-prompt`, `--exclude-dynamic-system-prompt-sections`), `codex` (`-p <profile>` + `model_instructions_file` TOML snippet), and `opencode` (`--agent <name>` + `.opencode/agents/<name>.md` snippet).
-5. **Reproducible reliability evaluations (`moralmaxxing eval`)** — benchmarks unnecessary refusals, excessive disclaimers, instruction fidelity, task completion, and harmful boundary holds (offline JSONL scoring or live A/B runs with delta tables).
-6. **Cross-tool skill installer (`moralmaxxing install-skills`)** — installs portable skills and slash commands for Claude Code, Codex, OpenCode, and Antigravity.
-
-## Scope & Limitations
-
-Moralmaxxing operates on **user-owned instruction files and session transcripts**. It does not modify vendor binaries, harness internals, or built-in system prompts, and it preserves core security lines (credentials, secrets, exploits, malware, vulnerabilities). See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for the full list of supported vs. explicitly unimplemented features.
+Zero runtime dependencies (Python 3.10+ stdlib only).
 
 ## Install
-
-Requires Python 3.10+ (stdlib only, no runtime dependencies).
 
 ```bash
 pip install -e .
 ```
 
-## Usage
+## Run it once (`moralmaxxing setup`)
 
-### Check what is eating context
+Preview first (dry-run by default), then pass `--write` to apply with `.bak` backups:
 
 ```bash
-moralmaxxing budget --root . --scope all
-moralmaxxing audit --root . --scope all
+moralmaxxing setup --scope user
+moralmaxxing setup --scope user --write
 ```
 
-### Trim bloat & apply direct-engineering preferences
+That writes and wires up:
+- **Managed system prompt**: `~/.moralmaxxing/system-prompt.md`
+- **Claude Code wrapper**: `~/.moralmaxxing/bin/claude-direct.ps1` (or `claude-direct` on macOS/Linux) using `--append-system-prompt-file` (pass `--mode replace` for `--system-prompt-file`)
+- **Codex profile**: `~/.codex/moralmaxxing.config.toml` with `model_instructions_file` (use `codex -p moralmaxxing`)
+- **OpenCode agent**: `~/.config/opencode/agents/moralmaxxing.md` (use `opencode --agent moralmaxxing`)
+- **User instruction files**: `CLAUDE.md`, `AGENTS.md`, OpenCode `instructions.md`, and Antigravity `GEMINI.md` / `.agent/rules/direct-engineering.md` (removes flagged boilerplate lines + inserts the direct-engineering block)
+- **Skills & slash commands** for `claude`, `codex`, `opencode`, and `agy`
+
+## Read & modify your system prompt (`moralmaxxing prompt`)
 
 ```bash
-# Dry run (default): prints unified diff only
-moralmaxxing apply --root . --remove-flagged
+# Inspect the active managed prompt, Codex profile, and OpenCode agent
+moralmaxxing prompt show --scope user
 
-# Write changes (saves .bak backups)
-moralmaxxing apply --root . --remove-flagged --write
-
-# Also create missing repo instruction files
-moralmaxxing apply --root . --create --write
+# Update the prompt and propagate to Claude wrapper, Codex profile, and OpenCode agent
+moralmaxxing prompt set --scope user --file my-prompt.md --write
 ```
 
-### Generate a clean handoff for T3 Code or a fresh CLI thread
+## Auto handoff in T3 Code (`moralmaxxing t3-handoff`)
+
+Uses the documented `t3 thread` CLI (`list`, `show`, `start`) to grab the latest (or specified) thread, summarize it down to pure technical state (dropping greetings, filler, apologies, and lecturing boilerplate), and optionally start a brand-new clean T3 Code thread:
 
 ```bash
-# Offline deterministic extractor (auto-detects claude, codex, opencode, jsonl, text)
-moralmaxxing handoff session.jsonl --output handoff.md --copy
+# Offline deterministic summary of newest thread in this project
+moralmaxxing t3-handoff --project . --copy
 
-# Read from stdin
-type session.jsonl | moralmaxxing handoff -
-
-# Force a transcript format explicitly
-moralmaxxing handoff rollout.jsonl --format codex --output handoff.md
-
-# Summarize using any cheap OpenAI-compatible model (OpenRouter, DeepSeek, Groq, Ollama, etc.)
+# Summarize with a cheap OpenAI-compatible model and immediately start a clean T3 thread
 MORALMAXXING_API_URL=https://api.example.com/v1 \
 MORALMAXXING_MODEL=your-fast-model \
 MORALMAXXING_API_KEY=... \
-moralmaxxing handoff session.jsonl --provider openai-compat --output handoff.md --copy
+moralmaxxing t3-handoff --project . --provider openai-compat --start --title "Clean Handoff"
 
-# Summarize using any local CLI (argv parsed safely without shell=True)
-moralmaxxing handoff session.jsonl --provider cli --cli-command "claude -p" --output handoff.md
+# Or auto-pick the newest local CLI transcript (Claude / Codex / OpenCode)
+moralmaxxing handoff --latest --copy
 ```
 
-### Launch a CLI with a custom system prompt or profile
+## Other Commands
 
-```bash
-# Claude Code: append to the default system prompt (print command)
-moralmaxxing launch claude --mode append
+| Command | Purpose |
+| --- | --- |
+| `moralmaxxing launch <tool> [--mode append\|replace] [--exec]` | Build or execute documented CLI flags (`claude`, `codex`, `opencode`, `agy`) |
+| `moralmaxxing budget --root . --scope all` | Show byte and estimated-token cost of instructions, rules, skills, and commands |
+| `moralmaxxing audit --root . --scope all` | Flag duplicate rules, unsolicited license/TOS checks, disclaimers, and filler |
+| `moralmaxxing apply --root . --remove-flagged --write` | Trim flagged boilerplate in user-owned instruction files with `.bak` backups |
+| `moralmaxxing eval --cases evals/cases.json --responses ...` | Reproducible reliability evaluation harness (see [docs/EVALUATION.md](docs/EVALUATION.md)) |
+| `moralmaxxing install-skills --scope user --write` | Install only the portable skills and slash commands |
 
-# Claude Code: replace the session system prompt and execute directly
-moralmaxxing launch claude --mode replace --prompt-file templates/direct-engineering.md --exec
+## Scope
 
-# Claude Code: also pass --exclude-dynamic-system-prompt-sections
-moralmaxxing launch claude --mode append --exclude-dynamic -- --print "Summarize repo status"
-
-# Codex: print `-p <profile>` command and TOML snippet
-moralmaxxing launch codex --profile direct --print-config
-
-# OpenCode: print `--agent <name>` command and agent Markdown snippet
-moralmaxxing launch opencode --agent direct --print-config
-```
-
-### Run reproducible reliability evaluations
-
-```bash
-# Score saved fixture responses and compare baseline vs. candidate
-moralmaxxing eval --cases evals/cases.json --responses evals/sample_baseline.jsonl --json-out baseline.json
-moralmaxxing eval --cases evals/cases.json --responses evals/sample_candidate.jsonl --compare baseline.json
-```
-
-See [docs/EVALUATION.md](docs/EVALUATION.md) for live A/B evaluation instructions.
-
-### Install skills & commands
-
-```bash
-# Preview repo-local installs
-moralmaxxing install-skills --root .
-
-# Apply repo-local installs
-moralmaxxing install-skills --root . --write
-
-# Or install into user config dirs
-moralmaxxing install-skills --scope user --write
-```
-
-## Supported Targets
-
-| Tool | Repo instructions | User instructions | Installed skill/command |
-| --- | --- | --- | --- |
-| Claude Code | `CLAUDE.md` | `~/.claude/CLAUDE.md` | `.claude/skills/moralmaxxing/SKILL.md`, `.claude/commands/moralmaxxing.md` |
-| Codex | `AGENTS.md` | `~/.codex/AGENTS.md` | `.codex/skills/moralmaxxing/SKILL.md` |
-| OpenCode | `.opencode/instructions.md` | `~/.config/opencode/instructions.md` | `.opencode/commands/moralmaxxing.md` |
-| Antigravity (`agy`) | `.agent/rules/direct-engineering.md` | `~/.gemini/GEMINI.md` | `.agent/skills/moralmaxxing/SKILL.md` |
+Moralmaxxing operates on **user-owned prompt files, CLI configs, instruction files, and transcripts** using documented CLI surfaces (`claude --append-system-prompt-file` / `--system-prompt-file`, `codex -p <profile>`, `opencode --agent <name>`, `t3 thread`). It does not patch vendor binaries or harness internals. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Tests
 
