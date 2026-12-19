@@ -4,7 +4,9 @@ Moralmaxxing focuses on **user-controlled** reliability improvements: reducing c
 
 ## Supported
 
-- One-shot setup (`setup`) writing a managed system-prompt file, Claude Code launcher wrapper (`--append-system-prompt-file` / `--system-prompt-file`), Codex profile (`model_instructions_file`), OpenCode agent config, user instruction files, and portable skills/commands.
+- One-shot reversible setup (`setup`) and rollback (`uninstall`) backed by `manifest.json`, with centralized editable `config.json` and per-provider overrides.
+- Auto-detection of installed CLIs and config directories (`status`, default `--tools` in `setup`).
+- Persistent native provider configs: Claude Code output style (`~/.claude/output-styles/<name>.md` + `outputStyle` in `settings.json`) + wrapper script, Codex profile (`developer_instructions` or `model_instructions_file`), OpenCode agent (`mode: primary`) + `AGENTS.md`, and Antigravity `GEMINI.md` / `.agent/rules/`.
 - Reading and propagating updates to the managed system prompt across configured CLIs (`prompt show`, `prompt set`).
 - Auditing byte and estimated-token cost across user-owned instruction files, rules, skills, and slash commands (`budget`, `audit`).
 - Trimming duplicate rules, unsolicited license/TOS checks, verbose disclaimer directives, and filler lines from user-owned files (`apply`, dry-run by default with `.bak` backups).

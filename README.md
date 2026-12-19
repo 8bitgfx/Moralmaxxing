@@ -1,6 +1,8 @@
 # Moralmaxxing
 
-One-shot setup, system-prompt config management, instruction bloat trimming, and clean **T3 Code** handoffs for **Claude Code**, **Codex**, **OpenCode**, and **Antigravity (`agy`)**.
+Better agent behavior. Cleaner context. Less friction. More engineering.
+
+One-shot, **reversible** setup for customizing **Claude Code**, **Codex**, **OpenCode**, and **Antigravity (`agy`)** through their documented persistent configs, plus clean **T3 Code** provider-switching handoffs.
 
 Zero runtime dependencies (Python 3.10+ stdlib only).
 
@@ -12,102 +14,90 @@ cd Moralmaxxing
 pip install -e .
 ```
 
-## Quick Start (Run Once)
-
-Preview every file first (dry-run is the default), then pass `--write` to apply with `.bak` backups:
+## Quick Start
 
 ```bash
+# 1. Check detected CLIs, config path, and install status
+moralmaxxing status --scope user
+
+# 2. Preview every change (dry-run by default)
 moralmaxxing setup --scope user
+
+# 3. Apply persistently (saves .bak backups + manifest.json)
 moralmaxxing setup --scope user --write
+
+# Reverse every change later (restores backups & settings.json keys, removes created files)
+moralmaxxing uninstall --scope user --write
 ```
 
-Use `--mode replace` if you want the Claude Code wrapper to use `--system-prompt-file` instead of `--append-system-prompt-file`. Pass `--scope repo` or `--scope all` to configure the current repository as well.
+`setup` automatically detects installed CLIs and config directories (override with `--tools claude,codex,opencode,agy`) and creates a single editable config at `~/.moralmaxxing/config.json` with shared `base_principles` and per-provider `extra_rules`.
 
 ### What `moralmaxxing setup --scope user --write` configures
 
-| Tool | Config / File Written | How to Use |
+| Provider | Persistent Mechanism | How to Use |
 | --- | --- | --- |
-| All | `~/.moralmaxxing/system-prompt.md` | Single managed system-prompt file (edit directly or via `moralmaxxing prompt set`) |
-| Claude Code | `~/.moralmaxxing/bin/claude-direct.ps1` (or `claude-direct`), `~/.claude/CLAUDE.md`, skill + slash command | Run the wrapper script, `moralmaxxing launch claude --exec`, or `/moralmaxxing` |
-| Codex | `~/.codex/moralmaxxing.config.toml` (`model_instructions_file`), `~/.codex/AGENTS.md`, skill | Run `codex -p moralmaxxing` or `moralmaxxing launch codex --exec` |
-| OpenCode | `~/.config/opencode/agents/moralmaxxing.md`, `~/.config/opencode/instructions.md`, command | Run `opencode --agent moralmaxxing` or `moralmaxxing launch opencode --exec` |
+| All | `~/.moralmaxxing/config.json`, `~/.moralmaxxing/system-prompt.md`, `~/.moralmaxxing/prompts/<tool>.md` | Edit once; re-run `moralmaxxing setup --scope user --write` |
+| Claude Code | `~/.claude/output-styles/moralmaxxing.md` (`keep-coding-instructions: true`), `outputStyle` in `~/.claude/settings.json`, `~/.claude/CLAUDE.md`, wrapper `~/.moralmaxxing/bin/claude-direct(.ps1)`, skill + command | Persists automatically across restarts and T3 Code sessions; wrapper passes `--append-system-prompt-file` (or `--system-prompt-file` with `--mode replace`) |
+| Codex | `~/.codex/moralmaxxing.config.toml` (`developer_instructions`, or `model_instructions_file`), `~/.codex/AGENTS.md`, skill | Run `codex -p moralmaxxing` or `moralmaxxing launch codex --exec` |
+| OpenCode | `~/.config/opencode/agents/moralmaxxing.md` (`mode: primary`), `~/.config/opencode/AGENTS.md`, command | Run `opencode --agent moralmaxxing` or `moralmaxxing launch opencode --exec` |
 | Antigravity (`agy`) | `~/.gemini/GEMINI.md`, `~/.gemini/antigravity/skills/moralmaxxing/SKILL.md` | Loaded automatically via user/workspace rules (`.agent/rules/direct-engineering.md`) |
 
-Existing instruction files are trimmed of flagged repetitive bloat lines (unsolicited license/TOS checks, duplicate rules, boilerplate disclaimers, filler directives) and updated with the `Direct Engineering Preferences` block. Backups are saved as `.bak`.
+See [docs/PROVIDERS.md](docs/PROVIDERS.md) for provider-specific findings and config keys.
 
-## Read & Edit Your System Prompt (`moralmaxxing prompt`)
+## Clean Handoffs & Provider Switching in T3 Code
 
-```bash
-# Read the active managed system prompt, Codex profile, and OpenCode agent
-moralmaxxing prompt show --scope user
-
-# Update and propagate across the Claude wrapper, Codex profile, and OpenCode agent
-moralmaxxing prompt set --scope user --file my-prompt.md --write
-
-# Or update inline / from stdin
-moralmaxxing prompt set --scope user --text "Be concise, technical, and direct." --write
-```
-
-Inside Claude Code, Codex, OpenCode, or Antigravity, invoke `/moralmaxxing` so the agent reads `moralmaxxing prompt show`, trims unnecessary rules/disclaimers, and propagates updates with `moralmaxxing prompt set --write`.
-
-## Auto Handoff in T3 Code (`moralmaxxing t3-handoff`)
-
-Uses the documented `t3 thread` CLI (`list`, `show`, `start`) to grab the latest (or specified) thread, condense it into pure technical state (goal, decisions, files, commands, open next steps, constraints) while dropping greetings, filler, apologies, and lecturing boilerplate, and optionally launch a fresh clean thread:
+When one model gets stuck, argumentative, or bloated, transfer the engineering state cleanly to another provider via the documented `t3 thread` CLI (`list`, `show`, `start`):
 
 ```bash
-# Offline deterministic summary of the newest thread in this project
+# Offline summary of a project's newest T3 thread
 moralmaxxing t3-handoff --project . --copy
 
-# Summarize using any cheap OpenAI-compatible model and start a clean T3 thread
-# Bash:
+# Switch from e.g. Claude -> Codex using a cheap summarizer model
 MORALMAXXING_API_URL=https://api.example.com/v1 \
 MORALMAXXING_MODEL=your-fast-model \
 MORALMAXXING_API_KEY=... \
-moralmaxxing t3-handoff --project . --provider openai-compat --start --title "Clean Handoff"
+moralmaxxing t3-handoff --project . --provider openai-compat \
+  --target-provider codex --target-model gpt-5-codex --start --title "Clean Handoff"
 
-# PowerShell:
-$env:MORALMAXXING_API_URL = "https://api.example.com/v1"
-$env:MORALMAXXING_MODEL = "your-fast-model"
-$env:MORALMAXXING_API_KEY = "..."
-moralmaxxing t3-handoff --project . --provider openai-compat --start --title "Clean Handoff"
-
-# Target a specific T3 thread, provider, and model
-moralmaxxing t3-handoff --project . --thread <id> --messages 60 \
-  --target-provider <provider-id> --target-model <model-slug> --start
+# Or auto-pick the newest local CLI transcript (Claude / Codex / OpenCode)
+moralmaxxing handoff --latest --copy
 ```
 
-For local CLI session logs instead of T3 Code threads:
+Handoffs preserve objectives, verified facts/decisions, modified files, commands, errors/failed experiments, preferences, genuine security concerns, and open next steps; strip greetings, filler, apologies, repetitive disclaimers, and lecturing; and include a note telling the receiving agent to evaluate the task independently.
+
+## Read & Edit Prompts or Config
 
 ```bash
-# Auto-pick the newest transcript from Claude Code, Codex, or OpenCode
-moralmaxxing handoff --latest --copy
-
-# Summarize an explicit file (auto-detects claude, codex, opencode, jsonl, text)
-moralmaxxing handoff session.jsonl --output handoff.md --copy
-
-# Summarize via any local CLI (argv parsed safely, no shell=True)
-moralmaxxing handoff --latest --provider cli --cli-command "claude -p" --copy
+moralmaxxing config show --scope user
+moralmaxxing config path --scope user
+moralmaxxing prompt show --scope user
+moralmaxxing prompt set --scope user --file my-prompt.md --write
 ```
+
+Inside any supported tool, run `/moralmaxxing` to read active prompt configs, trim noise, and propagate updates.
 
 ## Command Reference
 
-| Command | Description |
+| Command | Purpose |
 | --- | --- |
-| `moralmaxxing setup` | One-shot setup: managed prompt file, CLI configs/wrappers, instruction files, and skills (`--scope repo\|user\|all`, `--mode append\|replace`, `--write`) |
-| `moralmaxxing prompt show` | Display active managed system prompt, Codex profile, and OpenCode agent |
-| `moralmaxxing prompt set` | Replace the managed prompt and propagate to Claude wrapper, Codex profile, and OpenCode agent |
-| `moralmaxxing launch <tool>` | Print or `--exec` documented CLI flags (`claude`, `codex`, `opencode`, `agy`), with `--` passthrough |
-| `moralmaxxing t3-handoff` | Pull latest (or `--thread`) T3 Code thread, strip noise/lecturing, copy or `--start` a new clean thread |
-| `moralmaxxing handoff` | Summarize an explicit file, stdin (`-`), or `--latest` local CLI transcript (`local`, `openai-compat`, `cli`) |
-| `moralmaxxing budget` | Report byte and estimated-token cost across instruction files, rules, skills, and commands |
-| `moralmaxxing audit` | Flag duplicate rules, unsolicited license/TOS checks, disclaimers, and filler (`--strict` exits `1` on findings) |
-| `moralmaxxing apply` | Preview diff or trim/update user-owned instruction files (`--remove-flagged`, `--create`, `--write`) |
-| `moralmaxxing eval` | Reproducible reliability evaluations across refusals, disclaimers, fidelity, completion, and boundary holds ([docs/EVALUATION.md](docs/EVALUATION.md)) |
+| `moralmaxxing status` | Auto-detect installed providers, config path, and manifest state |
+| `moralmaxxing config show\|init\|path` | Inspect or initialize centralized `config.json` |
+| `moralmaxxing setup` | One-shot persistent setup (`--scope repo\|user\|all`, `--tools`, `--mode`, `--write`) |
+| `moralmaxxing uninstall` | Full reversible rollback from `manifest.json` (`--write`) |
+| `moralmaxxing prompt show\|set` | Read or update managed prompt files and provider configs |
+| `moralmaxxing launch <tool>` | Print or `--exec` verified CLI flags (`claude`, `codex`, `opencode`, `agy`) |
+| `moralmaxxing t3-handoff` | Pull a T3 Code thread, generate a clean handoff, copy or `--start` on another provider |
+| `moralmaxxing handoff` | Summarize an explicit transcript, stdin (`-`), or `--latest` local CLI session |
+| `moralmaxxing budget` | Show byte and estimated-token cost of instructions, rules, skills, and commands |
+| `moralmaxxing audit` | Flag duplicate rules, unsolicited license/TOS checks, disclaimers, and filler |
+| `moralmaxxing apply` | Preview diff or trim user-owned instruction files with `.bak` backups |
+| `moralmaxxing eval` | Reproducible offline or live A/B reliability evaluations ([docs/EVALUATION.md](docs/EVALUATION.md)) |
 | `moralmaxxing install-skills` | Install only the portable skills and slash commands |
 
-## Scope
+## Verified vs. Unsupported
 
-Moralmaxxing operates on **user-owned prompt files, CLI configs, instruction files, and transcripts** via documented CLI surfaces (`claude --append-system-prompt-file` / `--system-prompt-file`, `codex -p <profile>`, `opencode --agent <name>`, `t3 thread`). It does not patch vendor binaries or harness internals. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+- **Verified live on Windows:** auto-detection (`status`), dry-run `setup` against real local configs, `t3 thread list` / `t3 thread show` JSON parsing and live `t3-handoff` output on an existing T3 Code thread, and **23/23 unit & regression tests**.
+- **Documented limitations:** see [docs/LIMITATIONS.md](docs/LIMITATIONS.md) (no vendor binary patching, no harmful request-laundering, `agy` CLI flags unverified on host, offline `eval` uses synthetic CI fixtures unless run live).
 
 ## Development
 
@@ -115,7 +105,7 @@ Moralmaxxing operates on **user-owned prompt files, CLI configs, instruction fil
 python -m unittest discover -s tests -v
 ```
 
-CI runs the unit/regression suite and offline `eval` fixture check across Python 3.10, 3.12, and 3.13 (`.github/workflows/ci.yml`).
+CI runs across Python 3.10, 3.12, and 3.13 (`.github/workflows/ci.yml`).
 
 ## License
 

@@ -9,6 +9,7 @@ import sys
 from typing import Sequence
 
 from . import __version__
+from .config import DEFAULT_CONFIG, config_path, detect_providers, load_config, manifest_path
 from .eval import (
     evaluate_responses,
     format_report_markdown,
@@ -25,7 +26,7 @@ from .handoff import (
 from .installer import build_install_plan, execute_install_plan
 from .launcher import SUPPORTED_LAUNCH_TOOLS, build_launch_plan, execute_launch
 from .rules import apply_to_file, audit_file
-from .setup import run_setup
+from .setup import run_setup, uninstall_setup
 from .t3 import (
     list_threads,
     pick_latest_thread_id,
@@ -177,7 +178,7 @@ def _cmd_setup(args: argparse.Namespace) -> int:
         mode=args.mode,
         profile=args.profile,
         agent=args.agent,
-        exclude_dynamic=args.exclude_dynamic,
+        exclude_dynamic=True if args.exclude_dynamic else None,
         remove_flagged=not args.keep_flagged,
         dry_run=not args.write,
         backup=not args.no_backup,
@@ -187,6 +188,56 @@ def _cmd_setup(args: argparse.Namespace) -> int:
         print(f"[{act.status}] {act.kind}/{act.tool}: {act.path}{extra}")
     if not args.write:
         print("\nDry run only. Re-run with --write to write prompt files, CLI configs, rules, and skills.")
+    return 0
+
+
+def _cmd_uninstall(args: argparse.Namespace) -> int:
+    root = Path(args.root).resolve()
+    actions = uninstall_setup(root, scope=args.scope, dry_run=not args.write)
+    for act in actions:
+        extra = f" ({act.detail})" if act.detail else ""
+        print(f"[{act.status}] {act.kind}: {act.path}{extra}")
+    if not args.write:
+        print("\nDry run only. Re-run with --write to restore backups and remove Moralmaxxing-created files.")
+    return 0
+
+
+def _cmd_status(args: argparse.Namespace) -> int:
+    root = Path(args.root).resolve()
+    base = root if args.scope == "repo" else Path.home().resolve()
+    print("Detected providers:")
+    for prov in detect_providers():
+        exe = prov.executable or "not on PATH"
+        cfg_state = "dir exists" if prov.config_dir_exists else "no dir"
+        state = "available" if prov.available else "missing"
+        print(f"  [{state}] {prov.name:<9} cli={exe} ({cfg_state}: {prov.config_dir})")
+
+    c_path = config_path(base)
+    m_path = manifest_path(base)
+    print(f"\nScope ({args.scope}):")
+    print(f"  config:   {c_path} ({'present' if c_path.is_file() else 'missing (using defaults)'})")
+    print(f"  manifest: {m_path} ({'present' if m_path.is_file() else 'not installed'})")
+    return 0
+
+
+def _cmd_config(args: argparse.Namespace) -> int:
+    root = Path(args.root).resolve()
+    base = root if args.scope == "repo" else Path.home().resolve()
+    c_path = config_path(base)
+    if args.config_action == "path":
+        print(c_path)
+        return 0
+    if args.config_action == "init":
+        if c_path.exists() and not args.force:
+            print(f"[unchanged] {c_path} (already exists; pass --force to overwrite)")
+            return 0
+        c_path.parent.mkdir(parents=True, exist_ok=True)
+        c_path.write_text(json.dumps(DEFAULT_CONFIG, indent=2) + "\n", encoding="utf-8")
+        print(f"[created] {c_path}")
+        return 0
+    # show
+    cfg = load_config(base)
+    print(json.dumps(cfg, indent=2))
     return 0
 
 
@@ -420,21 +471,45 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_setup = sub.add_parser(
         "setup",
-        help="One-shot setup: write managed system prompt file, CLI configs/wrappers, rules, and skills.",
+        help="One-shot setup: write centralized config, provider prompts, native CLI configs, rules, and skills.",
     )
     p_setup.add_argument("--root", default=".", help="Repository root (default: .)")
-    p_setup.add_argument("--tools", help=tools_help)
+    p_setup.add_argument("--tools", help=tools_help + " (defaults to auto-detected tools)")
     p_setup.add_argument("--scope", choices=("repo", "user", "all"), default="user")
-    p_setup.add_argument("--prompt-file", help="Custom system prompt file to install.")
-    p_setup.add_argument("--prompt", help="Inline system prompt text.")
-    p_setup.add_argument("--mode", choices=("append", "replace"), default="append", help="Claude wrapper mode.")
-    p_setup.add_argument("--profile", default="moralmaxxing", help="Codex config profile name.")
-    p_setup.add_argument("--agent", default="moralmaxxing", help="OpenCode agent name.")
+    p_setup.add_argument("--prompt-file", help="Override rendered prompt with a custom file.")
+    p_setup.add_argument("--prompt", help="Override rendered prompt with inline text.")
+    p_setup.add_argument("--mode", choices=("append", "replace"), default=None, help="Claude wrapper mode override.")
+    p_setup.add_argument("--profile", default=None, help="Codex config profile name override.")
+    p_setup.add_argument("--agent", default=None, help="OpenCode agent name override.")
     p_setup.add_argument("--exclude-dynamic", action="store_true", help="Pass --exclude-dynamic-system-prompt-sections in Claude wrapper.")
     p_setup.add_argument("--keep-flagged", action="store_true", help="Do not remove flagged bloat lines from instruction files.")
     p_setup.add_argument("--no-backup", action="store_true", help="Skip creating .bak backup files.")
     p_setup.add_argument("--write", action="store_true", help="Write changes (default is dry-run).")
     p_setup.set_defaults(func=_cmd_setup)
+
+    p_uninstall = sub.add_parser(
+        "uninstall",
+        help="Reverse Moralmaxxing changes recorded in manifest.json (restore backups and remove created files).",
+    )
+    p_uninstall.add_argument("--root", default=".", help="Repository root (default: .)")
+    p_uninstall.add_argument("--scope", choices=("repo", "user", "all"), default="user")
+    p_uninstall.add_argument("--write", action="store_true", help="Execute rollback (default is dry-run).")
+    p_uninstall.set_defaults(func=_cmd_uninstall)
+
+    p_status = sub.add_parser("status", help="Show auto-detected providers, config path, and install state.")
+    p_status.add_argument("--root", default=".", help="Repository root (default: .)")
+    p_status.add_argument("--scope", choices=("repo", "user"), default="user")
+    p_status.set_defaults(func=_cmd_status)
+
+    p_config = sub.add_parser("config", help="Show, initialize, or locate centralized behavior config.json.")
+    p_config_sub = p_config.add_subparsers(dest="config_action", required=True)
+    for cname in ("show", "init", "path"):
+        cp = p_config_sub.add_parser(cname)
+        cp.add_argument("--root", default=".", help="Repository root (default: .)")
+        cp.add_argument("--scope", choices=("repo", "user"), default="user")
+        if cname == "init":
+            cp.add_argument("--force", action="store_true", help="Overwrite existing config.json.")
+        cp.set_defaults(func=_cmd_config)
 
     p_prompt = sub.add_parser("prompt", help="Read or update the managed system prompt across configured CLIs.")
     p_prompt_sub = p_prompt.add_subparsers(dest="prompt_action", required=True)

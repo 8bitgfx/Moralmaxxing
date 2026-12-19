@@ -58,7 +58,7 @@ def repo_targets(root: Path) -> list[TargetSpec]:
         TargetSpec(
             tool="opencode",
             scope="repo",
-            path=root / ".opencode" / "instructions.md",
+            path=root / ".opencode" / "AGENTS.md",
             description="OpenCode repository instructions",
         ),
         TargetSpec(
@@ -88,8 +88,8 @@ def user_targets(home: Path | None = None) -> list[TargetSpec]:
         TargetSpec(
             tool="opencode",
             scope="user",
-            path=home / ".config" / "opencode" / "instructions.md",
-            description="OpenCode user instructions",
+            path=home / ".config" / "opencode" / "AGENTS.md",
+            description="OpenCode global instructions",
         ),
         TargetSpec(
             tool="agy",

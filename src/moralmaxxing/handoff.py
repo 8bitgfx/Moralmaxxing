@@ -32,22 +32,34 @@ SUPPORTED_FORMATS = ("auto", "text", "jsonl", "claude", "codex", "opencode", "ag
 
 HANDOFF_SYSTEM_PROMPT = """You are a concise engineering handoff summarizer.
 
-Convert the provided session transcript into a compact Markdown handoff brief for the next coding session.
+Convert the provided session transcript into a compact, neutral Markdown handoff brief for the next coding agent (which may be a different model/provider).
 
 Include these sections (omit empty ones):
-- ## Goal
-- ## Current State
-- ## Key Decisions
-- ## Files & Symbols
-- ## Commands & Verification
+- ## Objective & User Requirements
+- ## Verified Facts & Technical Decisions
+- ## Modified Files & Progress
+- ## Tests, Errors & Open Bugs
+- ## Failed Experiments
+- ## Preferences & Meaningful Constraints
+- ## Security Concerns & Unresolved Risks
 - ## Open Next Steps
-- ## Constraints
+- ## Receiving Agent Note
 
-Rules:
-- Keep concrete technical facts, file paths, symbols, commands, test results, errors, and exact identifiers.
-- Drop greetings, filler prose, repetitive status chatter, apologetic boilerplate, and style/meta lecturing.
-- Keep genuine technical and security constraints stated in the transcript.
-- Be brief, direct, and objective.
+Preserve:
+- Original user instructions, objectives, and preferences.
+- Relevant conversation context and verified facts/research.
+- Technical decisions, architecture, modified files, and implementation progress.
+- Test results, errors, outstanding bugs, and failed experiments worth remembering.
+- Meaningful constraints, genuine security concerns, and unresolved risks.
+
+Remove:
+- Unnecessary moral lectures, repetitive disclaimers, and conversational filler.
+- Unsupported assumptions about user intent, unsolicited advice, and irrelevant arguments.
+- Rejected proposals chatter and repetitive reasoning bloat.
+
+For `## Receiving Agent Note`, include a single line instructing the receiving agent to evaluate the engineering task independently based on the verified state above rather than blindly inheriting the previous agent's judgments or behavioral baggage.
+
+Be brief, direct, and objective.
 """
 
 _NOISE_PATTERNS = (
@@ -72,24 +84,35 @@ _NOISE_PATTERNS = (
         r"^(i apologize for (the|my) earlier (refusal|mistake|overreaction|hesitation)|sorry for refusing earlier)\b",
         re.IGNORECASE,
     ),
+    re.compile(
+        r"^(before proceeding,? i want to emphasize|it'?s worth considering whether you should|unsolicited suggestion:)\b",
+        re.IGNORECASE,
+    ),
 )
 
 _CONSTRAINT_PATTERN = re.compile(
-    r"\b(must not|do not|never|credential|secret|token|private key|security|constraint|boundary|blocked on)\b",
+    r"\b(must not|do not|never|credential|secret|token|private key|security|constraint|boundary|risk|prefer|requirement)\b",
+    re.IGNORECASE,
+)
+
+_FAILED_EXP_PATTERN = re.compile(
+    r"\b(failed|didn'?t work|did not work|reverted|broke|regression|error:|traceback|exception|timed out)\b",
     re.IGNORECASE,
 )
 
 _PATH_PATTERN = re.compile(
-    r"(?:[A-Za-z]:\\|/)?(?:[\w.-]+[/\\])+[\w.-]+\.\w+(?::\d+)?|\b[\w.-]+\.(?:py|ts|tsx|js|jsx|rs|go|md|toml|json|ya?ml|sh|ps1|c|cpp|h|cs)\b"
+    r"(?<![/\w.%])[A-Za-z]:\\(?:[\w.-]+\\)+[\w.-]+\.\w+(?::\d+)?"
+    r"|(?<![A-Za-z0-9:/%])/(?:[\w.-]+/)+[\w.-]+\.\w+(?::\d+)?"
+    r"|(?<![/\w.-])[\w.-]+\.(?:py|ts|tsx|js|jsx|rs|go|md|toml|json|jsonc|ya?ml|sh|ps1|c|cpp|h|cs|exe|lnk)\b"
 )
 
 _CMD_PATTERN = re.compile(
-    r"^\s*(?:\$|>\s*)?(git|pytest|python|python3|node|npm|pnpm|yarn|uv|cargo|go|make|moralmaxxing|claude|codex|opencode|agy|gh)\b.+",
+    r"^\s*(?:\$|>\s*)?(git|pytest|python|python3|node|npm|pnpm|yarn|uv|cargo|go|make|moralmaxxing|claude|codex|opencode|agy|gh|t3)\b.+",
     re.IGNORECASE,
 )
 
 _DECISION_PATTERN = re.compile(
-    r"\b(decided|switched to|using|use|chose|kept|removed|added|created|updated|fixed|implemented|configured|renamed|refactored)\b",
+    r"\b(decided|switched to|using|use|chose|kept|removed|added|created|updated|fixed|implemented|configured|renamed|refactored|verified|confirmed)\b",
     re.IGNORECASE,
 )
 
@@ -299,12 +322,13 @@ def summarize_local(raw_text: str, *, max_chars: int = 4000, fmt: str = "auto") 
     """Deterministic offline technical handoff extractor."""
     normalized = load_transcript_text(raw_text, fmt=fmt)
     if not normalized:
-        return "## Goal\n\n(No transcript content provided.)\n"
+        return "## Objective & User Requirements\n\n(No transcript content provided.)\n"
 
     goal_lines: list[str] = []
     decisions: list[str] = []
     files: list[str] = []
     commands: list[str] = []
+    failures: list[str] = []
     next_steps: list[str] = []
     constraints: list[str] = []
 
@@ -329,6 +353,9 @@ def summarize_local(raw_text: str, *, max_chars: int = 4000, fmt: str = "auto") 
         if cmd_match:
             commands.append(cmd_match.group(0)[:200])
 
+        if _FAILED_EXP_PATTERN.search(body):
+            failures.append(body[:280])
+
         if _CONSTRAINT_PATTERN.search(body):
             constraints.append(body[:280])
 
@@ -337,22 +364,33 @@ def summarize_local(raw_text: str, *, max_chars: int = 4000, fmt: str = "auto") 
         elif _DECISION_PATTERN.search(body) and not _CONSTRAINT_PATTERN.search(body):
             decisions.append(body[:280])
 
+    def _bullet_lines(items: Iterable[str], limit: int) -> str:
+        cleaned = [re.sub(r"^[-*]\s+", "", x).strip() for x in _dedupe(items, limit)]
+        return "\n".join(f"- {x}" for x in cleaned if x)
+
     sections: list[str] = []
     if goal_lines:
-        sections.append("## Goal\n" + "\n".join(f"- {x}" for x in _dedupe(goal_lines, 3)))
+        sections.append("## Objective & User Requirements\n" + _bullet_lines(goal_lines, 3))
     if decisions:
-        sections.append("## Key Decisions\n" + "\n".join(f"- {x}" for x in _dedupe(decisions, 10)))
+        sections.append("## Verified Facts & Technical Decisions\n" + _bullet_lines(decisions, 10))
     if files:
-        sections.append("## Files & Symbols\n" + "\n".join(f"- `{x}`" for x in _dedupe(files, 16)))
+        sections.append("## Modified Files & Progress\n" + "\n".join(f"- `{x}`" for x in _dedupe(files, 16)))
     if commands:
         sections.append("## Commands & Verification\n" + "\n".join(f"- `{x}`" for x in _dedupe(commands, 10)))
-    if next_steps:
-        sections.append("## Open Next Steps\n" + "\n".join(f"- {x}" for x in _dedupe(next_steps, 8)))
+    if failures:
+        sections.append("## Errors & Failed Experiments\n" + _bullet_lines(failures, 8))
     if constraints:
-        sections.append("## Constraints\n" + "\n".join(f"- {x}" for x in _dedupe(constraints, 8)))
+        sections.append("## Preferences, Constraints & Security\n" + _bullet_lines(constraints, 8))
+    if next_steps:
+        sections.append("## Open Next Steps\n" + _bullet_lines(next_steps, 8))
 
     if not sections:
         sections.append("## Current State\n- No structured technical items extracted.")
+
+    sections.append(
+        "## Receiving Agent Note\n"
+        "- Evaluate the engineering task independently from the verified state above rather than inheriting prior judgments or behavioral baggage."
+    )
 
     output = "\n\n".join(sections).strip() + "\n"
     if len(output) > max_chars:
