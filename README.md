@@ -25,6 +25,21 @@ workmaxxing on
   <img src="brand/readme/fewer-words.gif" width="100%" alt="Split screen: the same question goes to vanilla Claude Code and to Workmaxxing. Vanilla answers in 122 words, Workmaxxing in 47.">
 </p>
 
+## What got deleted
+
+Claude Code sends all of this to the model in every session, even if you only asked it to fix a typo:
+
+| Gone | Words |
+| --- | ---: |
+| A lecture on which pronouns to use for people | 62 |
+| A sales pitch: which Claude models are newest, which apps exist, what `/fast` does | 91 |
+| How to explain "ultrareview", a paid extra you never asked about | 87 |
+| A note about how this model was trained | 75 |
+| An essay on what counts as pasted text | 146 |
+| A manual for writing memory files. Now it's one rule | 438 |
+
+**The whole prompt: 1,491 words → 554.** Added instead: answer first, look it up, finish the job, never say "you're right".
+
 ## Same work, less of everything else
 
 | Average per task | Vanilla | Workmaxxing |
