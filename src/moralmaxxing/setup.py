@@ -24,7 +24,6 @@ from typing import Any, Iterable
 from .config import (
     CLAUDE_AGENT,
     DEFAULT_CONFIG,
-    OLD_DEFAULT_PRINCIPLES,
     codex_default_line,
     config_path,
     detect_providers,
@@ -37,6 +36,7 @@ from .config import (
     render_provider_prompt,
     save_manifest,
     top_level_toml_line,
+    upgrade_old_rules,
 )
 from .installer import build_install_plan, execute_install_plan
 from .launcher import load_prompt_text
@@ -237,7 +237,7 @@ def run_setup(
             )
             actions.append(SetupAction("config", "all", cfg_file, cfg_status, "Centralized behavior config"))
 
-        elif json.loads(cfg_file.read_text(encoding="utf-8")).get("base_principles") == OLD_DEFAULT_PRINCIPLES:
+        elif upgrade_old_rules(json.loads(cfg_file.read_text(encoding="utf-8"))):
             cfg_status = _write_managed_file(
                 cfg_file, json.dumps(cfg, indent=2) + "\n", dry_run=dry_run, backup=False
             )
@@ -257,6 +257,7 @@ def run_setup(
         )
 
         providers_cfg = cfg.get("providers") or {}
+        replaced: set[str] = set()  # tools whose default prompt is ours
 
         for tool in wanted:
             p_cfg = providers_cfg.get(tool) or {}
@@ -325,13 +326,14 @@ def run_setup(
                 # The default for every session. `agent` runs the main thread with that agent's own prompt
                 # in place of the built-in one; an output style only adds to it.
                 if c_mode == "replace" and p_cfg.get("default", True):
+                    replaced.add("claude")
                     agent_path = claude_dir / "agents" / f"{CLAUDE_AGENT}.md"
                     agent_text = (
                         "---\n"
                         f"name: {CLAUDE_AGENT}\n"
                         "description: The main session's system prompt, managed by Moralmaxxing. Not for delegation.\n"
                         "---\n\n"
-                        f"You are a coding agent working in the user's project with the tools you are given.\n\n{tool_body}"
+                        f"{tool_body}"
                     )
                     actions.append(
                         SetupAction(
@@ -405,6 +407,7 @@ def run_setup(
 
                 codex_config = codex_dir / "config.toml"
                 if sc == "user" and c_cfg_mode == "model_instructions_file" and p_cfg.get("default", True):
+                    replaced.add("codex")
                     existed = codex_config.exists()
                     text = codex_config.read_text(encoding="utf-8") if existed else ""
                     line = codex_default_line(tool_prompt_path)
@@ -448,6 +451,7 @@ def run_setup(
                         st = "skipped"  # rewriting it would drop the user's comments
                         detail = f'opencode.jsonc found: add "default_agent": "{o_agent}" to it'
                     else:
+                        replaced.add("opencode")
                         st = _update_json_setting(
                             oc_config, "default_agent", o_agent, dry_run=dry_run, backup=backup, manifest=manifest
                         )
@@ -456,6 +460,14 @@ def run_setup(
 
         # Update user-owned instruction files with provider-specific blocks
         for spec in select_targets(root_dir, tools=wanted, scope=sc, home=home_dir):
+            # Where the prompt itself is replaced, the same rules here would only be read twice.
+            in_prompt = spec.tool in replaced
+            if in_prompt and spec.path.is_file() and BLOCK_START in spec.path.read_text(encoding="utf-8"):
+                action = _remove_instructions(spec.path, spec.tool, manifest, dry_run=dry_run)
+                if action:
+                    actions.append(action)
+                if dry_run:
+                    continue
             existed = spec.path.exists()
             tool_body = (
                 explicit_prompt
@@ -465,7 +477,7 @@ def run_setup(
             changed, _diff, findings = apply_to_file(
                 spec.path,
                 remove_flagged=remove_flagged,
-                add_block=True,
+                add_block=not in_prompt,
                 dry_run=dry_run,
                 backup=backup,
                 block=_wrap_block(tool_body),
@@ -529,6 +541,38 @@ def _original_instructions(current: str, backup: Path | None) -> str:
         if stripped.strip() in (original.strip(), trimmed.strip()):
             return original
     return stripped
+
+
+def _remove_instructions(
+    path: Path, tool: str, manifest: dict[str, Any], *, dry_run: bool
+) -> SetupAction | None:
+    """Take the managed block out of one instruction file and forget the file in `manifest`."""
+    created: list[str] = manifest["created_files"]
+    modified: dict[str, str] = manifest["modified_files"]
+    key = str(path)
+    was_created = key in created
+    backup = Path(modified[key]) if modified.get(key) else None
+    action: SetupAction | None = None
+    if path.is_file():
+        current = path.read_text(encoding="utf-8")
+        original = _original_instructions(current, backup)
+        if original != current:
+            if was_created and not original.strip():
+                if not dry_run:
+                    path.unlink()
+                status, detail = "would-remove" if dry_run else "removed", "created by setup"
+            else:
+                if not dry_run:
+                    path.write_text(original, encoding="utf-8")
+                status, detail = "would-restore" if dry_run else "restored", "managed block removed"
+            action = SetupAction("instructions", tool, path, status, detail)
+    if was_created:
+        created.remove(key)
+    if key in modified:
+        del modified[key]
+        if backup and not dry_run:
+            backup.unlink(missing_ok=True)
+    return action
 
 
 def _undo_scope(
@@ -601,27 +645,9 @@ def _undo_scope(
 
     # Managed block in CLAUDE.md / AGENTS.md / GEMINI.md
     for spec in select_targets(root_dir, tools=tools, scope=scope, home=home_dir):
-        key = str(spec.path)
-        was_created = key in created
-        backup = Path(modified[key]) if modified.get(key) else None
-        if spec.path.is_file():
-            current = spec.path.read_text(encoding="utf-8")
-            original = _original_instructions(current, backup)
-            if original != current:
-                if was_created and not original.strip():
-                    if not dry_run:
-                        spec.path.unlink()
-                    actions.append(SetupAction("instructions", spec.tool, spec.path, removed, "created by setup"))
-                else:
-                    if not dry_run:
-                        spec.path.write_text(original, encoding="utf-8")
-                    actions.append(SetupAction("instructions", spec.tool, spec.path, restored, "managed block removed"))
-        if was_created:
-            created.remove(key)
-        if key in modified:
-            del modified[key]
-            if backup and not dry_run:
-                backup.unlink(missing_ok=True)
+        action = _remove_instructions(spec.path, spec.tool, manifest, dry_run=dry_run)
+        if action:
+            actions.append(action)
 
     # Launcher wrapper, Claude agent, output style, Codex profile, OpenCode agent
     for key in list(created):

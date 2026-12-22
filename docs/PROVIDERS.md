@@ -17,7 +17,7 @@ Each agent harness exposes different documented customization layers. Moralmaxxi
 - **Default:** `~/.claude/agents/moralmaxxing.md` plus `"agent": "moralmaxxing"` in `~/.claude/settings.json`. Tested with the CLI and with the way T3 Code starts Claude: tools, OS and folder info stay, and T3 Code's own instructions are still added. The desktop app and IDE extensions read the same file, but were not tested. If the agent file is missing, Claude starts with its built-in prompt.
 - **Not covered:** an account with its own `CLAUDE_CONFIG_DIR`.
 - **One session only:** `~/.moralmaxxing/bin/claude-direct` (`.cmd` on Windows).
-- **Added on top, not a replacement:** `~/.claude/CLAUDE.md`, and the output style (`persist_output_style: true` selects it in `settings.json`; off by default).
+- **Added on top, not a replacement:** `CLAUDE.md` (setup writes the rules there only when the prompt is not replaced, so they never load twice), and the output style (`persist_output_style: true` selects it in `settings.json`; off by default).
 - **`mode: "append"`** in `config.json` keeps Claude's built-in prompt.
 
 ## Codex CLI

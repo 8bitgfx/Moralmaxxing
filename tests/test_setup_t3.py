@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from moralmaxxing.cli import main
-from moralmaxxing.config import DEFAULT_CONFIG, OLD_DEFAULT_PRINCIPLES, active_prompts, config_path, manifest_path
+from moralmaxxing.config import DEFAULT_CONFIG, active_prompts, config_path, manifest_path
 from moralmaxxing.handoff import find_latest_transcript, summarize_local
 from moralmaxxing.setup import _claude_wrapper_content, run_setup, undo_setup, uninstall_setup
 from moralmaxxing.t3 import pick_latest_thread_id, thread_payload_to_transcript
@@ -54,7 +54,7 @@ class SetupAndT3Tests(unittest.TestCase):
             self.assertTrue(manifest_path(home).is_file())
             style_md = (home / ".claude" / "output-styles" / "moralmaxxing.md").read_text(encoding="utf-8")
             self.assertIn("keep-coding-instructions: false", style_md)
-            self.assertIn("Claude Overrides", style_md)
+            self.assertIn("Memory:", style_md)
             codex_toml = (home / ".codex" / "moralmaxxing.config.toml").read_text(encoding="utf-8")
             self.assertIn("model_instructions_file =", codex_toml)
             oc_agent = (home / ".config" / "opencode" / "agents" / "moralmaxxing.md").read_text(encoding="utf-8")
@@ -167,6 +167,23 @@ class SetupAndT3Tests(unittest.TestCase):
                         self.assertEqual(path.read_text(encoding="utf-8"), text)
                     self.assertFalse((home / ".claude" / "agents" / "moralmaxxing.md").exists())
 
+    def test_rules_load_once_when_the_prompt_is_replaced(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            claude_md = home / ".claude" / "CLAUDE.md"
+            claude_md.parent.mkdir()
+            claude_md.write_text("- Mine.\n", encoding="utf-8")
+            cfg = config_path(home)
+            cfg.parent.mkdir()
+            cfg.write_text(json.dumps({"providers": {"claude": {"default": False}}}), encoding="utf-8")
+            run_setup(home, tools=("claude",), home=home, dry_run=False)
+            self.assertIn("moralmaxxing", claude_md.read_text(encoding="utf-8"))
+
+            cfg.write_text("{}", encoding="utf-8")
+            run_setup(home, tools=("claude",), home=home, dry_run=False)
+            self.assertTrue(active_prompts(home)["claude"])
+            self.assertEqual(claude_md.read_text(encoding="utf-8"), "- Mine.\n")
+
     def test_undo_keeps_an_agent_the_user_picked_after_setup(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp).resolve()
@@ -178,7 +195,8 @@ class SetupAndT3Tests(unittest.TestCase):
 
     def test_untouched_old_rules_are_upgraded_and_custom_ones_kept(self) -> None:
         for rules, expected in (
-            (OLD_DEFAULT_PRINCIPLES, DEFAULT_CONFIG["base_principles"]),
+            (["Verify before claiming done: quote the command/output or read the file first; otherwise say unverified."],
+             DEFAULT_CONFIG["base_principles"]),
             (["Mine."], ["Mine."]),
         ):
             with self.subTest(rules[0]), tempfile.TemporaryDirectory() as tmp:
