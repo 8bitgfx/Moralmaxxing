@@ -41,7 +41,7 @@ Only new sessions get the new prompt. This one keeps the prompt it started with.
 
 ## Voice
 
-`moralmaxxing setup --voice cold --write`: cold, harsh, short, basic words, least work that completely finishes the goal. Use it when the user asks for the cold, harsh or blunt version. `--voice normal` goes back. The choice is remembered.
+`moralmaxxing setup --voice cold --write`: cold, harsh, short, plain words at the user's level, least work that completely finishes the goal. Use it when the user asks for the cold, harsh or blunt version. `--voice normal` goes back. The choice is remembered.
 
 ## Change the rules
 
