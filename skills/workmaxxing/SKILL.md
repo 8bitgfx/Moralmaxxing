@@ -32,7 +32,9 @@ Only new sessions get the new prompt. This one keeps the prompt it started with.
 
 ## Cut the rest of the context
 
-MCP servers, plugins and skills cost far more than the prompt. `workmaxxing budget --live` measures each one in the current folder. Show the user the list, and switch off what they pick: `workmaxxing budget --off name,name` (`--on` brings it back).
+`on` does this by itself: never-used connectors and extras go off, artifacts and the user's own MCP servers load only when needed. Tell the user what it printed. To bring something back: `workmaxxing budget --everywhere --on name`.
+
+By hand: MCP servers, plugins and skills cost far more than the prompt. `workmaxxing budget --live` measures each one and counts its real use. Show the user the list, and switch off what they pick: `workmaxxing budget --off name,name` for this folder, with `--everywhere` for all (`--on` brings it back). For a server they do use: `--lazy name` loads its tools only when needed.
 
 ## Change the rules
 

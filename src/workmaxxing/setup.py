@@ -22,6 +22,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Iterable
 
+from .autocut import undo_cut
 from .config import (
     CLAUDE_AGENT,
     CLAUDE_TRIMS,
@@ -546,6 +547,11 @@ def _undo_scope(
     created: list[str] = manifest["created_files"]
     modified: dict[str, str] = manifest["modified_files"]
 
+    if scope == "user" and "claude" in tools:
+        cuts = undo_cut(base, dry_run=dry_run)
+        if cuts:
+            actions.append(SetupAction("settings", "claude", base / ".claude" / "settings.json", restored, ", ".join(cuts)))
+
     # Settings that select our prompt: put back the old value, unless the user has picked another since.
     providers = load_config(base).get("providers") or {}
     oc_agent = str((providers.get("opencode") or {}).get("agent", "workmaxxing"))
@@ -723,6 +729,7 @@ def uninstall_setup(
             actions.append(SetupAction("file", "all", created, status, "created by setup"))
 
         if not dry_run:
+            (base / ".workmaxxing" / "cuts.json").unlink(missing_ok=True)
             m_path.unlink(missing_ok=True)
         actions.append(SetupAction("manifest", "all", m_path, "would-remove" if dry_run else "removed", ""))
 

@@ -40,13 +40,20 @@ Codex and OpenCode too: `workmaxxing on --tools claude,codex,opencode`.
 
 **MMSystemPrompt** replaces the built-in prompt. Blunt, short answers at your level. Looks things up instead of guessing. Does the whole task with the smallest change, checks it, stops. No "you're right", no license talk.
 
-`on` also trims what Claude Code loads around the prompt: skill descriptions are cut at 160 characters, and on Windows the second shell tool goes (Bash can start PowerShell). On a PC with 65 skills and several MCP servers, a new session starts at 48,900 tokens instead of 59,500 (measured with `/context`). Your own values are never changed. To skip it, set `"trim": false` in the config, then run `workmaxxing off` and `on`.
+`on` also cuts what Claude Code loads around the prompt, by itself:
 
-**Cut the rest.** See what your MCP servers, plugins and built-in extras cost in a folder, and switch off what that project doesn't need:
+- **Off:** claude.ai connectors and built-in extras you never used, counted in your own transcripts. With less than 14 days of history it leaves them alone.
+- **Loaded only when needed:** artifacts (about 9,000 tokens, through a small skill) and the MCP servers you added yourself.
+- **Shorter:** skill descriptions stop at 160 characters, and on Windows the second shell tool goes (Bash can start PowerShell).
+
+On a PC with 65 skills and several MCP servers, a new session went from 59,500 to 22,500 tokens (measured with `/context`). `off` puts everything back. Your own values are never changed, and what you bring back with `--on` stays on. To skip all of it, set `"trim": false` in the config, then run `workmaxxing off` and `on`.
+
+**See or change it by hand.** What everything costs and how often you use it:
 
 ```bash
 workmaxxing budget --live
-workmaxxing budget --off roblox-studio,meshy   # --on brings them back
+workmaxxing budget --off roblox-studio,meshy   # this folder; add --everywhere for all. --on brings them back
+workmaxxing budget --lazy roblox-studio        # keep it, load its tools only when needed
 ```
 
 Auto-detects installed CLIs (`claude`, `codex`, `opencode`, `agy`, `t3`). Edit `~/.workmaxxing/config.json` to customize shared rules or per-provider overrides.
@@ -90,7 +97,7 @@ workmaxxing handoff --latest --copy
 | `workmaxxing launch <tool>` | Print or `--exec` verified CLI flags |
 | `workmaxxing t3-handoff` | Pull T3 thread, strip noise, copy or `--start` clean thread |
 | `workmaxxing handoff` | Summarize file, stdin (`-`), or `--latest` transcript |
-| `workmaxxing budget --live` | Real cost of each MCP server, plugin and your skills in this folder; `--off` / `--on` switches them |
+| `workmaxxing budget --live` | Real cost and use of each MCP server, plugin and your skills; `--off` / `--on` switches them, `--everywhere` in every folder, `--lazy` loads on demand |
 | `workmaxxing budget [--mcp]` | Size of instruction and skill files, list of configured MCP servers |
 | `workmaxxing audit [--strict]` | Flag duplicates, license/TOS checks, disclaimers, filler |
 | `workmaxxing apply` | Preview diff or trim user-owned instruction files |

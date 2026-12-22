@@ -24,3 +24,11 @@ The skill trim (descriptions cut at 160 characters) was tested separately: for 8
 | Installed | 7/7 | 60 | 6.0 | 129,036 | 32 |
 
 The slower average comes from one task: the billing run took 145 seconds, and stopped a background command of its own along the way. The other six took about as long as vanilla.
+
+## 2026-12-22, after `budget --everywhere --off` (never-used items) and `--lazy roblox-studio`
+
+7/7 passed, 61 words, 6.0 changed lines, 98,358 tokens read over all turns, 14 seconds. 1 run of each task.
+
+## 2026-12-22, after `workmaxxing on` with automatic cuts
+
+7/7 passed, 65 words, 6.1 changed lines, 63,772 tokens read over all turns, 14 seconds. 1 run of each task.

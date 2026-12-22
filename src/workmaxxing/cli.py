@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import subprocess
 import sys
 from typing import Sequence
 
 from . import __version__
 from .config import CLAUDE_AGENT, DEFAULT_CONFIG, active_prompts, config_path, detect_providers, load_config, manifest_path
-from .context import format_costs, measure, switch
+from .autocut import cut, remember
+from .context import format_costs, make_lazy, measure, switch
 from .eval import (
     evaluate_responses,
     format_report_markdown,
@@ -87,9 +89,15 @@ def _cmd_audit(args: argparse.Namespace) -> int:
 
 def _cmd_budget(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
+    if args.lazy:
+        path = make_lazy(_names(args.lazy), Path.home())
+        print(f"Saved in {path}. New sessions load those tools only when needed.")
+        return 0
     if args.off or args.on:
-        path = switch(root, off=_names(args.off), on=_names(args.on))
-        print(f"Saved in {path}. New sessions in this folder use it.")
+        path = switch(root, off=_names(args.off), on=_names(args.on), everywhere=args.everywhere)
+        if args.everywhere:
+            remember(Path.home(), off=_names(args.off), on=_names(args.on))
+        print(f"Saved in {path}. New sessions {'everywhere' if args.everywhere else 'in this folder'} use it.")
         return 0
     if args.live:
         print(format_costs(measure(root)))
@@ -237,6 +245,13 @@ def _cmd_on(args: argparse.Namespace) -> int:
     if failed:
         raise RuntimeError(f"The prompt of {', '.join(failed)} was not replaced. See: workmaxxing setup --tools {failed[0]}")
     print(f"{CLAUDE_AGENT} is on for {', '.join(tools)}. New sessions use it. Off: workmaxxing off")
+    home = Path.home().resolve()
+    if "claude" in tools and load_config(home)["providers"]["claude"].get("trim", True):
+        print("Checking what you use. This takes about a minute.", flush=True)
+        try:
+            print(cut(home))
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            print(f"The prompt is on, but unused extras were not cut: {exc}", file=sys.stderr)
     return 0
 
 
@@ -609,6 +624,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_budget.add_argument("--live", action="store_true", help="Ask Claude Code what each MCP server, plugin and skill set really costs in this folder. Uses no quota.")
     p_budget.add_argument("--off", metavar="NAMES", help="Switch these off for Claude Code in this folder (names from --live).")
     p_budget.add_argument("--on", metavar="NAMES", help="Switch them back on.")
+    p_budget.add_argument("--everywhere", action="store_true", help="With --off or --on: for every folder. A folder cannot switch it back on for itself.")
+    p_budget.add_argument("--lazy", metavar="NAMES", help="Load the tools of these MCP servers of yours only when needed.")
     p_budget.set_defaults(func=_cmd_budget)
 
     p_apply = sub.add_parser("apply", help="Preview or apply direct-engineering preferences and optional trims.")

@@ -20,7 +20,8 @@ Each agent harness exposes different documented customization layers. Workmaxxin
 - **`mode: "append"`** in `config.json` keeps Claude's built-in prompt.
 
 - **Trims:** `skillListingMaxDescChars: 160`, and `CLAUDE_CODE_USE_POWERSHELL_TOOL=0` on Windows when Git Bash is there. Only written when the user has no value of their own.
-- **The rest of the context:** `workmaxxing budget --live` measures each MCP server, plugin, optional built-in tool and the user's skills with `claude -p /context` (no model call). `--off` writes `deniedMcpServers`, `enabledPlugins`, `permissions.deny` and `skillOverrides` to the folder's `.claude/settings.local.json`. T3 Code passes its own MCP servers per session, so they are not in the list.
+- **Automatic cuts** (`autocut.py`): `on` switches off never-used claude.ai connectors (`deniedMcpServers`) and optional built-in tools (`permissions.deny`), sets `CLAUDE_CODE_DISABLE_ARTIFACT=1` with an `artifacts` skill that runs them in a side session, and sets `alwaysLoad: false` on the user's own MCP servers. Recorded in `~/.workmaxxing/cuts.json`, undone by `off`.
+- **The rest of the context:** `workmaxxing budget --live` measures each MCP server, plugin, optional built-in tool and the user's skills with `claude -p /context` (no model call). `--off` writes `deniedMcpServers`, `enabledPlugins`, `permissions.deny` and `skillOverrides` to the folder's `.claude/settings.local.json`. T3 Code passes its own MCP servers per session, so they are not in the list. `--everywhere` writes the same keys to `~/.claude/settings.json`; `--lazy` sets `alwaysLoad: false` on a server in `~/.claude.json`.
 
 ## Codex CLI
 
