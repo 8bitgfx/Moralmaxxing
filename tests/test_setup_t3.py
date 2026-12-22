@@ -191,7 +191,7 @@ class SetupAndT3Tests(unittest.TestCase):
                 undo_setup(home, home=home)
                 return json.loads(settings.read_text(encoding="utf-8"))
 
-            with patch("workmaxxing.setup.os.name", "nt"), patch("workmaxxing.setup.shutil.which", return_value="bash"):
+            with patch("workmaxxing.setup.IS_WINDOWS", True), patch("workmaxxing.setup.shutil.which", return_value="bash"):
                 original = {"env": {"MINE": "1"}}
                 data = on(original)
                 self.assertEqual(data["skillListingMaxDescChars"], 160)

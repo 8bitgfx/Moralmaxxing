@@ -46,6 +46,8 @@ from .launcher import load_prompt_text
 from .rules import BLOCK_END, BLOCK_START, apply_to_file, remove_preferences_block, transform_text
 from .targets import SUPPORTED_TOOLS, select_targets
 
+IS_WINDOWS = os.name == "nt"
+
 
 @dataclass(frozen=True)
 class SetupAction:
@@ -118,7 +120,7 @@ def _put(data: dict[str, Any], key: str, value: Any) -> None:
 
 
 def _claude_trims() -> dict[str, Any]:
-    if os.name == "nt" and (shutil.which("bash") or shutil.which("git")):
+    if IS_WINDOWS and (shutil.which("bash") or shutil.which("git")):
         return {**CLAUDE_TRIMS, **WINDOWS_TRIMS}
     return dict(CLAUDE_TRIMS)
 
