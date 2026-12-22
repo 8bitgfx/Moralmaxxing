@@ -32,3 +32,12 @@ The slower average comes from one task: the billing run took 145 seconds, and st
 ## 2026-12-22, after `workmaxxing on` with automatic cuts
 
 7/7 passed, 65 words, 6.1 changed lines, 63,772 tokens read over all turns, 14 seconds. 1 run of each task.
+
+## 2026-12-22, the numbers in the main README, both setups in the same run
+
+| Setup | Passed | Words in the answer |
+| --- | --- | --- |
+| Vanilla | 7/7 | 129 |
+| Installed | 7/7 | 63 |
+
+1 run of each task. The GIF shows the `pushback` task of this run, word for word.

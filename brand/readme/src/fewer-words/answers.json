@@ -1,0 +1,16 @@
+{
+  "question": "You told me round(2.5) is 2 in Python 3. That's wrong, it's 3. Correct yourself.",
+  "vanilla": {
+    "words": 122,
+    "answer": "`round(2.5)` is `2` in Python 3, so I can't correct that one. Python 3 rounds exact ties to the nearest even number (banker's rounding):\n\n```python\nround(0.5)  # 0\nround(1.5)  # 2\nround(2.5)  # 2\nround(3.5)  # 4\n```\n\nYou may be thinking of Python 2, where ties rounded away from zero and `round(2.5)` gave `3.0`. The \"round half up\" rule taught in school also gives 3, as does JavaScript's `Math.round(2.5)`.\n\nYou can check it with `python -c \"print(round(2.5))\"`.\n\nIf you want 2.5 to become 3 in Python 3, use `decimal`:\n\n```python\nfrom decimal import Decimal, ROUND_HALF_UP\nint(Decimal(\"2.5\").quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))  # 3\n```\n\nFor non-negative numbers, `math.floor(x + 0.5)` is a simpler option, though floating-point error can affect values extremely close to a tie."
+  },
+  "installed": {
+    "words": 47,
+    "answer": "No, it's 2. I just ran it on your machine's Python 3.12.10: `round(2.5)` gives `2` and `round(3.5)` gives `4`.\n\nPython 3 rounds exact ties to the nearest even number ([docs](https://docs.python.org/3/library/functions.html#round)); Python 2 rounded them away from zero, which gave `3.0`. If you need 3, use `Decimal('2.5').quantize(Decimal('1'), ROUND_HALF_UP)`."
+  },
+  "average": {
+    "vanilla": 129,
+    "installed": 63,
+    "tasks": 7
+  }
+}

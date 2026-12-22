@@ -1,0 +1,123 @@
+<!doctype html>
+<!-- The README GIF "59,500 -> 22,600 tokens": every frame is a pure function of time, window.__drip.seek(seconds). Rebuild: build.mjs -->
+<html lang="en"><head><meta charset="utf-8"><title>startup tokens</title>
+<style>
+@font-face{font-family:G;font-weight:500;src:url(geist-sans-latin-500-normal.woff2)}
+@font-face{font-family:G;font-weight:600;src:url(geist-sans-latin-600-normal.woff2)}
+@font-face{font-family:M;font-weight:400;src:url(geist-mono-latin-400-normal.woff2)}
+@font-face{font-family:M;font-weight:500;src:url(geist-mono-latin-500-normal.woff2)}
+html,body{margin:0;width:1200px;height:600px;overflow:hidden;background:#0B0B0C}
+svg{display:block}
+text{white-space:pre;fill:#F4F4F2;font-family:G;font-weight:500}
+.ash{fill:#8A8A86}
+.mono{font-family:M;font-weight:400}
+</style></head><body>
+<svg id="s" width="1200" height="600" viewBox="0 0 1200 600">
+  <text x="60" y="66" font-size="32">tokens before you type a word</text>
+  <g id="num" font-size="138" style="letter-spacing:0"></g>
+  <text class="ash" x="520" y="202" font-size="25">measured with /context, one PC</text>
+  <g transform="translate(922 20) scale(.84)">
+    <path fill="#FFD52E" fill-rule="evenodd" transform="rotate(-9 128 48)" d="M54 48A74 30 0 1 0 202 48A74 30 0 1 0 54 48ZM76 48A52 14.16 0 1 0 180 48A52 14.16 0 1 0 76 48Z"/>
+    <path id="face" fill="#F4F4F2" fill-rule="evenodd"/>
+  </g>
+  <rect id="bar" x="60" y="240" height="68"/>
+  <g id="chunks"></g>
+  <path stroke="#8A8A86" stroke-width="2" d="M60 488H1140"/>
+  <text class="mono ash" x="60" y="533" font-size="34">$</text>
+  <text id="cmd" class="mono" x="101" y="533" font-size="34" style="font-weight:500"></text>
+  <rect id="caret" y="504" width="17" height="36" fill="#F4F4F2"/>
+  <text id="out" class="mono ash" x="60" y="578" font-size="27">MMSystemPrompt is on for claude. New sessions use it.</text>
+</svg>
+<script>
+const DURATION = 8, FROM = 59500, TO = 22600, X = 60, FULL = 1080
+const END = FULL * TO / FROM
+const CMD = 'workmaxxing on'
+const BODY = 'M66 96H190V240H66Z'
+const FACES = {
+  side: BODY + 'M112 128V168H134V128ZM152 128V168H174V128Z',
+  left: BODY + 'M82 128V168H104V128ZM122 128V168H144V128Z',
+  shut: BODY + 'M112 146V154H134V146ZM152 146V154H174V146Z'
+}
+// label, share of the removed length (a drawing, not a measurement), list slot
+const CUTS = [
+  ['connectors you never used', 24, 60, 388],
+  ['tools you never used', 26, 60, 428],
+  ['artifacts: on demand', 12, 60, 468],
+  ['your MCP servers: on demand', 20, 640, 388],
+  ['long skill descriptions', 18, 640, 428]
+]
+const FIRST = 1.75, GAP = .62, FALL = .55, DONE = 4.95, BACK = 7.3
+const NS = 'http://www.w3.org/2000/svg'
+const $ = id => document.getElementById(id)
+const el = (tag, parent, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e }
+const clamp = v => Math.max(0, Math.min(1, v))
+const inOut = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2
+const lerp = (a, b, p) => a + (b - a) * p
+
+let right = X + FULL
+const chunks = CUTS.map(([label, share, x, y], i) => {
+  const w = (FULL - END) * share / 100
+  right -= w
+  const g = el('g', $('chunks'), {})
+  return { x0: right, w, x, y, at: FIRST + i * GAP, g, rect: el('rect', g, { fill: '#8A8A86' }), dot: el('rect', g, { fill: '#8A8A86', x, width: 18, height: 18 }), text: el('text', g, { x: x + 34, 'font-size': 29 }), label }
+})
+chunks.forEach(c => c.text.textContent = c.label)
+
+// digits sit in fixed cells so the number doesn't shake while it counts
+const cells = Array.from({ length: 6 }, () => el('text', $('num'), { y: 188, 'text-anchor': 'middle', style: 'font-weight:600' }))
+function number (n) {
+  let x = 58
+  const s = (Math.round(n / 100) * 100).toLocaleString('en-US')
+  cells.forEach((cell, i) => {
+    const ch = s[i] || '', w = ch === ',' ? 34 : 82
+    cell.textContent = ch
+    cell.setAttribute('x', x + w / 2)
+    x += w
+  })
+}
+
+function seek (t) {
+  t = ((t % DURATION) + DURATION) % DURATION
+  const back = inOut(clamp((t - BACK) / .6))
+  const count = inOut(clamp((t - FIRST) / (DONE - FIRST)))
+  number(lerp(lerp(FROM, TO, count), FROM, back))
+
+  let width = FULL
+  chunks.forEach(c => { if (t >= c.at) width -= c.w })
+  if (t >= BACK) width = lerp(END, FULL, back)
+  $('bar').setAttribute('width', width)
+  $('bar').setAttribute('fill', t >= DONE && t < BACK + .25 ? '#FFD52E' : '#F4F4F2')
+
+  // a cut block goes grey, drops out of the bar and is gone before it reaches the list; its label lands below
+  chunks.forEach(c => {
+    const p = clamp((t - c.at) / FALL), gone = clamp((t - BACK) / .3)
+    c.g.style.display = p > 0 && gone < 1 ? '' : 'none'
+    c.g.style.opacity = 1 - gone
+    const drop = 1 - (1 - p) * (1 - p)
+    const w = lerp(c.w - 8, c.w * .55, p), h = lerp(68, 22, drop)
+    const x = c.x0 + 8 + (c.w - 8 - w) / 2, y = lerp(244, 326, drop)
+    c.rect.setAttribute('x', x); c.rect.setAttribute('y', y)
+    c.rect.setAttribute('width', w); c.rect.setAttribute('height', h)
+    c.rect.setAttribute('transform', `rotate(${p * 8} ${x + w / 2} ${y + h / 2})`)
+    c.rect.style.opacity = 1 - clamp((p - .6) / .4)
+    const shown = clamp((p - .35) / .45)
+    c.text.style.opacity = c.dot.style.opacity = shown
+    const ty = c.y - (1 - shown) * 12
+    c.dot.setAttribute('y', ty - 19)
+    c.text.setAttribute('y', ty)
+  })
+
+  $('face').setAttribute('d', t < FIRST || t >= BACK + .3 ? FACES.side : t < DONE ? FACES.left : FACES.shut)
+
+  const typed = t >= BACK + .2 ? 0 : Math.floor(clamp((t - .35) / 1.05) * CMD.length + 1e-6)
+  $('cmd').textContent = CMD.slice(0, typed)
+  $('caret').setAttribute('x', 103 + typed * 20.4)
+  $('caret').style.display = (t > 1.45 && t < BACK + .2) ? 'none' : ''
+  $('out').style.opacity = t >= DONE && t < BACK ? 1 : 0
+}
+
+window.__drip = { duration: DURATION, fps: 20, width: 1200, height: 600, seek, ready: document.fonts.ready }
+document.fonts.load('600 40px G').then(() => seek(0))
+;['500 30px G', '400 30px M', '500 30px M'].forEach(f => document.fonts.load(f))
+seek(0)
+</script></body></html>
