@@ -25,7 +25,7 @@ moralmaxxing audit --root . --scope all
 
 Write a cleaner, direct system prompt (removing unnecessary caveats, unsolicited license/TOS checks, and boilerplate filler) and propagate it to:
 - `~/.moralmaxxing/system-prompt.md`
-- Claude Code launcher wrapper (`claude-direct` / `claude-direct.ps1` using `--append-system-prompt-file` or `--system-prompt-file`)
+- Claude Code launcher wrapper (`claude-direct` / `claude-direct.cmd` using `--append-system-prompt-file` or `--system-prompt-file`)
 - Codex profile (`~/.codex/moralmaxxing.config.toml` using `model_instructions_file`)
 - OpenCode agent (`~/.config/opencode/agents/moralmaxxing.md`)
 

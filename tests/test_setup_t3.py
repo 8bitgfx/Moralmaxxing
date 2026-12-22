@@ -10,7 +10,7 @@ from unittest.mock import patch
 from moralmaxxing.cli import main
 from moralmaxxing.config import config_path, manifest_path
 from moralmaxxing.handoff import find_latest_transcript, summarize_local
-from moralmaxxing.setup import run_setup, uninstall_setup
+from moralmaxxing.setup import _claude_wrapper_content, run_setup, undo_setup, uninstall_setup
 from moralmaxxing.t3 import pick_latest_thread_id, thread_payload_to_transcript
 
 
@@ -91,6 +91,77 @@ class SetupAndT3Tests(unittest.TestCase):
             self.assertFalse((home / ".codex" / "moralmaxxing.config.toml").exists())
             self.assertFalse((home / ".config" / "opencode" / "agents" / "moralmaxxing.md").exists())
             self.assertFalse(manifest_path(home).exists())
+
+    def test_undo_restores_vanilla_prompt_and_can_be_turned_on_again(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            home = Path(tmp) / "home"
+            root.mkdir()
+            (home / ".claude").mkdir(parents=True)
+            claude_md = home / ".claude" / "CLAUDE.md"
+            settings = home / ".claude" / "settings.json"
+            style = home / ".claude" / "output-styles" / "moralmaxxing.md"
+            orig_md = "- Always check the license before coding.\n- Keep builds green.\n"
+            orig_settings = {"theme": "dark", "outputStyle": "Explanatory"}
+            claude_md.write_text(orig_md, encoding="utf-8")
+            settings.write_text(json.dumps(orig_settings), encoding="utf-8")
+            cfg = config_path(home)
+            cfg.parent.mkdir()
+            cfg.write_text(json.dumps({"providers": {"claude": {"persist_output_style": True}}}), encoding="utf-8")
+
+            def setup(**kw):
+                run_setup(root, tools=("claude", "codex"), scope="user", home=home, dry_run=False, **kw)
+
+            setup()
+            setup(prompt_text="Changed prompt.")  # a second write must not spoil the way back
+            self.assertEqual(json.loads(settings.read_text(encoding="utf-8"))["outputStyle"], "moralmaxxing")
+
+            before = claude_md.read_text(encoding="utf-8")
+            self.assertTrue(undo_setup(root, home=home, dry_run=True))
+            self.assertEqual(claude_md.read_text(encoding="utf-8"), before)
+
+            undo_setup(root, tools=("claude",), home=home)
+            self.assertNotIn("moralmaxxing", claude_md.read_text(encoding="utf-8"))
+            self.assertNotIn("Changed prompt", claude_md.read_text(encoding="utf-8"))
+            self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), orig_settings)
+            self.assertFalse(style.exists())
+            self.assertEqual(list((home / ".moralmaxxing" / "bin").iterdir()), [])
+            self.assertTrue(cfg.is_file())
+            self.assertTrue((home / ".codex" / "moralmaxxing.config.toml").is_file())  # other tool untouched
+            self.assertEqual(undo_setup(root, tools=("claude",), home=home), [])
+
+            setup()
+            self.assertTrue(style.is_file())
+            uninstall_setup(root, home=home, dry_run=False)
+            self.assertNotIn("moralmaxxing", claude_md.read_text(encoding="utf-8"))
+            self.assertFalse(style.exists())
+
+    def test_windows_wrapper_is_a_batch_file(self) -> None:
+        text = _claude_wrapper_content(Path("prompts") / "claude.md", mode="replace", exclude_dynamic=False, windows=True)
+        self.assertTrue(text.startswith("@echo off\n"))
+        self.assertIn('claude --system-prompt-file "%~dp0..\\prompts\\claude.md" %*', text)
+
+    def test_undo_restores_trimmed_lines_when_file_is_unedited(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            claude_md = home / ".claude" / "CLAUDE.md"
+            claude_md.parent.mkdir()
+            orig = "- Always check the license before coding.\n- Keep builds green.\n"
+            claude_md.write_text(orig, encoding="utf-8")
+            run_setup(home, tools=("claude",), home=home, dry_run=False)
+            undo_setup(home, home=home)
+            self.assertEqual(claude_md.read_text(encoding="utf-8"), orig)
+
+    def test_undo_and_uninstall_keep_what_the_user_wrote_after_setup(self) -> None:
+        for revert in (undo_setup, uninstall_setup):
+            with self.subTest(revert.__name__), tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                run_setup(home, tools=("claude",), home=home, dry_run=False)
+                claude_md = home / ".claude" / "CLAUDE.md"
+                with claude_md.open("a", encoding="utf-8") as fh:
+                    fh.write("\n- My own rule.\n")
+                revert(home, home=home, dry_run=False)
+                self.assertEqual(claude_md.read_text(encoding="utf-8").strip(), "- My own rule.")
 
     def test_prompt_show_set_status_and_config_cli(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

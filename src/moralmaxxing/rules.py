@@ -164,6 +164,15 @@ def _upsert_preferences_block(text: str, block: str) -> str:
     return f"{stripped}\n\n{clean_block}"
 
 
+def remove_preferences_block(text: str) -> str:
+    """Remove every managed block, leaving the user's own text in place."""
+    if BLOCK_START not in text or BLOCK_END not in text:
+        return text
+    pattern = re.compile(r"\n*" + re.escape(BLOCK_START) + r".*?" + re.escape(BLOCK_END) + r"\n?", re.DOTALL)
+    cleaned = pattern.sub("\n", text).lstrip("\n")
+    return cleaned if cleaned.strip() else ""
+
+
 def transform_text(
     text: str,
     *,

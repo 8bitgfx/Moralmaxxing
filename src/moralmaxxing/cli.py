@@ -34,7 +34,7 @@ from .handoff import (
 from .installer import build_install_plan, execute_install_plan
 from .launcher import SUPPORTED_LAUNCH_TOOLS, build_launch_plan, execute_launch
 from .rules import apply_to_file, audit_file
-from .setup import run_setup, uninstall_setup
+from .setup import run_setup, undo_setup, uninstall_setup
 from .t3 import (
     list_threads,
     pick_latest_thread_id,
@@ -205,6 +205,26 @@ def _cmd_setup(args: argparse.Namespace) -> int:
         print(f"[{act.status}] {act.kind}/{act.tool}: {act.path}{extra}")
     if not args.write:
         print("\nDry run only. Re-run with --write to write prompt files, CLI configs, rules, and skills.")
+    return 0
+
+
+def _cmd_undo(args: argparse.Namespace) -> int:
+    actions = undo_setup(
+        Path(args.root).resolve(),
+        tools=_parse_tools(args.tools),
+        scope=args.scope,
+        dry_run=args.dry_run,
+    )
+    for act in actions:
+        extra = f" ({act.detail})" if act.detail else ""
+        print(f"[{act.status}] {act.kind}/{act.tool}: {act.path}{extra}")
+    if not actions:
+        print("Nothing to undo: no Moralmaxxing prompt is active in this scope.")
+    elif args.dry_run:
+        print("\nDry run only. Re-run without --dry-run to go back to the vanilla system prompt.")
+    else:
+        print("\nBack to the vanilla system prompt. Start a new session to use it.")
+        print("Turn it on again: moralmaxxing setup --write (same --scope and --tools).")
     return 0
 
 
@@ -565,6 +585,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_setup.add_argument("--no-backup", action="store_true", help="Skip creating .bak backup files.")
     p_setup.add_argument("--write", action="store_true", help="Write changes (default is dry-run).")
     p_setup.set_defaults(func=_cmd_setup)
+
+    p_undo = sub.add_parser(
+        "undo",
+        help="Go back to the vanilla system prompt now; keeps config and skills so setup can turn it on again.",
+    )
+    p_undo.add_argument("--root", default=".", help="Repository root (default: .)")
+    p_undo.add_argument("--tools", help=tools_help)
+    p_undo.add_argument("--scope", choices=("repo", "user", "all"), default="user")
+    p_undo.add_argument("--dry-run", action="store_true", help="Only show what would change.")
+    p_undo.set_defaults(func=_cmd_undo)
 
     p_uninstall = sub.add_parser(
         "uninstall",

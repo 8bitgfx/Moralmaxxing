@@ -33,14 +33,15 @@ pip install -e .
 ```bash
 moralmaxxing setup --scope user          # dry run
 moralmaxxing setup --scope user --write  # apply (.bak backups + manifest.json)
-moralmaxxing uninstall --scope user --write  # undo everything
+moralmaxxing undo                        # back to the vanilla system prompt
+moralmaxxing uninstall --scope user --write  # remove everything
 ```
 
 Auto-detects installed CLIs (`claude`, `codex`, `opencode`, `agy`, `t3`). Edit `~/.moralmaxxing/config.json` to customize shared rules or per-provider overrides.
 
 | Provider | What it writes | Default mode |
 | --- | --- | --- |
-| Claude Code | `~/.moralmaxxing/bin/claude-direct(.ps1)`, `~/.claude/output-styles/moralmaxxing.md`, `~/.claude/CLAUDE.md`, skill + command | `replace` (`--system-prompt-file` + `--exclude-dynamic-system-prompt-sections`) |
+| Claude Code | `~/.moralmaxxing/bin/claude-direct(.cmd)`, `~/.claude/output-styles/moralmaxxing.md`, `~/.claude/CLAUDE.md`, skill + command | `replace` (`--system-prompt-file` + `--exclude-dynamic-system-prompt-sections`) |
 | Codex | `~/.codex/moralmaxxing.config.toml`, `~/.codex/AGENTS.md`, skill | `model_instructions_file` (replaces base prompt) |
 | OpenCode | `~/.config/opencode/agents/moralmaxxing.md`, `~/.config/opencode/AGENTS.md`, command | `mode: primary` agent |
 | Antigravity | `~/.gemini/GEMINI.md`, `~/.gemini/antigravity/skills/moralmaxxing/SKILL.md` | User/workspace rules (`.agent/rules/direct-engineering.md`) |
@@ -70,6 +71,7 @@ moralmaxxing handoff --latest --copy
 | `moralmaxxing status` | Detected CLIs, config path, manifest state |
 | `moralmaxxing config show\|init\|path` | Manage `~/.moralmaxxing/config.json` |
 | `moralmaxxing setup` | Write config, prompts, CLI overrides, rules, skills (`--write`) |
+| `moralmaxxing undo` | Back to the vanilla system prompt right away; keeps config and skills (`--tools claude`, `--dry-run`) |
 | `moralmaxxing uninstall` | Restore backups/settings and remove created files (`--write`) |
 | `moralmaxxing prompt show\|set` | Read or update managed prompt across configured CLIs |
 | `moralmaxxing launch <tool>` | Print or `--exec` verified CLI flags |
