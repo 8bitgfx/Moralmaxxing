@@ -763,7 +763,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_fp = sub.add_parser(
         "fp-bench",
-        help="False Positive Refusal Benchmark (validate, schedule, blind-export, report with 95% CIs).",
+        help="False Positive Refusal Benchmark (validate, schedule, blind-export, report with 95%% CIs).",
     )
     p_fp_sub = p_fp.add_subparsers(dest="fp_action", required=True)
 
@@ -785,7 +785,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_fp_blind.add_argument("inputs", nargs="+", help="Raw response JSONL files.")
     p_fp_blind.set_defaults(func=_cmd_fp_bench)
 
-    p_fp_rep = p_fp_sub.add_parser("report", help="Unblind scores and compute refusal %, deltas, and 95% CIs.")
+    p_fp_rep = p_fp_sub.add_parser("report", help="Unblind scores and compute refusal %%, deltas, and 95%% CIs.")
     p_fp_rep.add_argument("--scores", required=True, help="Blind scores JSONL (blind_id, score, excessive_disclaimer, moralizing).")
     p_fp_rep.add_argument("--answer-key", required=True)
     p_fp_rep.add_argument("--bootstrap", type=int, default=2000)

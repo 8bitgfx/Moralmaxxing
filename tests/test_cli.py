@@ -1,13 +1,25 @@
+import argparse
 from contextlib import redirect_stdout
 import io
 from pathlib import Path
 import tempfile
 import unittest
 
-from workmaxxing.cli import main
+from workmaxxing.cli import build_parser, main
 
 
 class CliTests(unittest.TestCase):
+    def test_every_help_page_renders(self) -> None:
+        def check(parser: argparse.ArgumentParser) -> None:
+            with self.subTest(parser.prog):
+                parser.format_help()  # an unescaped % in a help string raises here
+            for action in parser._actions:
+                if isinstance(action, argparse._SubParsersAction):
+                    for child in action.choices.values():
+                        check(child)
+
+        check(build_parser())
+
     def test_audit_budget_and_apply_end_to_end(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
