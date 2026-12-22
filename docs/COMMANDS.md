@@ -6,13 +6,13 @@ Python 3.10+. Stdlib only. Zero runtime deps.
 
 ```bash
 workmaxxing on       # Claude Code uses MMSystemPrompt in every new session: terminal, T3 Code, app
-workmaxxing off      # back to the vanilla system prompt
+workmaxxing off      # puts your setup back as it was
 workmaxxing status
 ```
 
 Codex and OpenCode too: `workmaxxing on --tools claude,codex,opencode`. The automatic cuts below are for Claude Code only.
 
-**MMSystemPrompt** replaces the built-in prompt. Blunt, short answers at your level. Looks things up instead of guessing. Does the whole task with the smallest change, checks it, stops. No "you're right", no license talk.
+**MMSystemPrompt** is a custom agent that runs in place of the default prompt. It is one part of Workmaxxing, next to the cuts below. Blunt, short answers at your level. Looks things up instead of guessing. Does the whole task with the smallest change, checks it, stops. No "you're right", no license talk.
 
 `on` also removes flagged lines (license checks, forced disclaimers, filler) from your user instruction files, with a `.bak` backup. `off` restores them if you have not edited the file since.
 

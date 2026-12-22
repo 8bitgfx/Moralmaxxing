@@ -305,7 +305,7 @@ def run_setup(
                     agent_text = (
                         "---\n"
                         f"name: {CLAUDE_AGENT}\n"
-                        "description: The main session's system prompt, managed by Workmaxxing. Not for delegation.\n"
+                        "description: The user's own main agent, set up by Workmaxxing - short answers, less reading. Not for delegation.\n"
                         "---\n\n"
                         f"{tool_body}"
                     )

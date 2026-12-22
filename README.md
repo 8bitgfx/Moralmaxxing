@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Same model. Fewer TED Talks.</strong><br>
-  One command makes Claude Code answer shorter, start lighter and cost less.
+  Sets up your coding agent to do less of what you never asked for: shorter answers, fewer tools loaded, less output read.
 </p>
 
 ```bash

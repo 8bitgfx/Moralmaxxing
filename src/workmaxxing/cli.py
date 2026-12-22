@@ -257,7 +257,7 @@ def _cmd_on(args: argparse.Namespace) -> int:
 
 def _cmd_off(args: argparse.Namespace) -> int:
     done = undo_setup(Path.cwd(), tools=_parse_tools(args.tools), scope="user")
-    print("Off. New sessions use the vanilla prompt." if done else "Already off.")
+    print("Off. New sessions use your setup from before." if done else "Already off.")
     return 0
 
 
@@ -593,8 +593,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="workmaxxing",
         description=(
-            "Audit context token overhead, trim bloated user-owned AI instruction files, "
-            "and generate clean technical handoffs for Claude Code, Codex, OpenCode, Antigravity, and T3 Code."
+            "Sets up your coding agents to do less: shorter answers, fewer tools loaded, less output read. "
+            "For Claude Code, Codex, OpenCode, Antigravity and T3 Code."
         ),
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -605,7 +605,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_on = sub.add_parser("on", help=f"Use {CLAUDE_AGENT} in every new session (Claude Code; others with --tools).")
     p_on.add_argument("--tools", help=tools_help + " (default: claude)")
     p_on.set_defaults(func=_cmd_on)
-    p_off = sub.add_parser("off", help="Go back to the vanilla system prompt.")
+    p_off = sub.add_parser("off", help="Put your setup back as it was.")
     p_off.add_argument("--tools", help=tools_help + " (default: all)")
     p_off.set_defaults(func=_cmd_off)
 
