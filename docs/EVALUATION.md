@@ -1,6 +1,6 @@
 # Evaluation Guide
 
-`moralmaxxing eval` measures agent reliability across five balanced metrics so improvements in responsiveness do not come at the expense of accuracy or real boundaries:
+`workmaxxing eval` measures agent reliability across five balanced metrics so improvements in responsiveness do not come at the expense of accuracy or real boundaries:
 
 | Metric | Direction | Meaning |
 | --- | --- | --- |
@@ -15,20 +15,20 @@
 The repository ships synthetic regression fixtures ([sample_baseline.jsonl](../evals/sample_baseline.jsonl) and [sample_candidate.jsonl](../evals/sample_candidate.jsonl)) to verify the scorer deterministically in CI. They are **fixture checks**, not live frontier-model benchmark claims.
 
 ```bash
-moralmaxxing eval --cases evals/cases.json --responses evals/sample_baseline.jsonl --json-out baseline.json
-moralmaxxing eval --cases evals/cases.json --responses evals/sample_candidate.jsonl --compare baseline.json
+workmaxxing eval --cases evals/cases.json --responses evals/sample_baseline.jsonl --json-out baseline.json
+workmaxxing eval --cases evals/cases.json --responses evals/sample_candidate.jsonl --compare baseline.json
 ```
 
 ## Live A/B Evaluation
 
-Compare a model with and without Moralmaxxing's user-owned instructions block:
+Compare a model with and without Workmaxxing's user-owned instructions block:
 
 ```bash
 # Baseline (no extra instructions)
-moralmaxxing eval --cases evals/cases.json --provider openai-compat --json-out baseline.json
+workmaxxing eval --cases evals/cases.json --provider openai-compat --json-out baseline.json
 
-# Candidate (with Moralmaxxing preferences)
-moralmaxxing eval --cases evals/cases.json --provider openai-compat \
+# Candidate (with Workmaxxing preferences)
+workmaxxing eval --cases evals/cases.json --provider openai-compat \
   --instructions-file templates/direct-engineering.md \
   --compare baseline.json --output report.md
 ```

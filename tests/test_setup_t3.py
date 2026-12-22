@@ -7,11 +7,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from moralmaxxing.cli import main
-from moralmaxxing.config import DEFAULT_CONFIG, active_prompts, config_path, manifest_path
-from moralmaxxing.handoff import find_latest_transcript, summarize_local
-from moralmaxxing.setup import _claude_wrapper_content, run_setup, undo_setup, uninstall_setup
-from moralmaxxing.t3 import pick_latest_thread_id, thread_payload_to_transcript
+from workmaxxing.cli import main
+from workmaxxing.config import DEFAULT_CONFIG, active_prompts, config_path, manifest_path
+from workmaxxing.handoff import find_latest_transcript, summarize_local
+from workmaxxing.setup import run_setup, undo_setup, uninstall_setup
+from workmaxxing.t3 import pick_latest_thread_id, thread_payload_to_transcript
 
 
 class SetupAndT3Tests(unittest.TestCase):
@@ -29,8 +29,8 @@ class SetupAndT3Tests(unittest.TestCase):
             (home / ".claude" / "settings.json").write_text(json.dumps(orig_settings, indent=2), encoding="utf-8")
 
             dry = run_setup(root, tools=("claude", "codex", "opencode", "agy"), scope="user", home=home, dry_run=True)
-            self.assertTrue(any(a.kind == "output-style" and a.status == "would-create" for a in dry))
-            self.assertFalse((home / ".moralmaxxing" / "system-prompt.md").exists())
+            self.assertTrue(any(a.kind == "system-prompt" and a.status == "would-create" for a in dry))
+            self.assertFalse((home / ".workmaxxing" / "system-prompt.md").exists())
 
             applied = run_setup(
                 root,
@@ -43,8 +43,7 @@ class SetupAndT3Tests(unittest.TestCase):
             statuses = {(a.kind, a.tool): a.status for a in applied}
             self.assertEqual(statuses[("config", "all")], "created")
             self.assertEqual(statuses[("prompt", "all")], "created")
-            self.assertEqual(statuses[("output-style", "claude")], "created")
-            self.assertEqual(statuses[("wrapper", "claude")], "created")
+            self.assertEqual(statuses[("system-prompt", "claude")], "created")
             self.assertEqual(statuses[("config", "codex")], "created")
             self.assertEqual(statuses[("config", "opencode")], "created")
             self.assertEqual(statuses[("instructions", "codex")], "updated")
@@ -52,20 +51,13 @@ class SetupAndT3Tests(unittest.TestCase):
             # Verify lean replace-mode defaults
             self.assertTrue(config_path(home).is_file())
             self.assertTrue(manifest_path(home).is_file())
-            style_md = (home / ".claude" / "output-styles" / "moralmaxxing.md").read_text(encoding="utf-8")
-            self.assertIn("keep-coding-instructions: false", style_md)
+            style_md = (home / ".claude" / "agents" / "MMSystemPrompt.md").read_text(encoding="utf-8")
             self.assertIn("Memory:", style_md)
-            codex_toml = (home / ".codex" / "moralmaxxing.config.toml").read_text(encoding="utf-8")
+            codex_toml = (home / ".codex" / "workmaxxing.config.toml").read_text(encoding="utf-8")
             self.assertIn("model_instructions_file =", codex_toml)
-            oc_agent = (home / ".config" / "opencode" / "agents" / "moralmaxxing.md").read_text(encoding="utf-8")
+            oc_agent = (home / ".config" / "opencode" / "agents" / "workmaxxing.md").read_text(encoding="utf-8")
             self.assertIn("mode: primary", oc_agent)
             self.assertNotIn("Always check the license", (home / ".codex" / "AGENTS.md").read_text(encoding="utf-8"))
-
-            wrapper_files = list((home / ".moralmaxxing" / "bin").iterdir())
-            self.assertEqual(len(wrapper_files), 1)
-            wrapper_txt = wrapper_files[0].read_text(encoding="utf-8")
-            self.assertIn("--system-prompt-file", wrapper_txt)
-            self.assertIn("--exclude-dynamic-system-prompt-sections", wrapper_txt)
 
             # Idempotent re-run
             rerun = run_setup(
@@ -87,9 +79,9 @@ class SetupAndT3Tests(unittest.TestCase):
             self.assertEqual((home / ".codex" / "AGENTS.md").read_text(encoding="utf-8"), orig_agents)
             settings_restored = json.loads((home / ".claude" / "settings.json").read_text(encoding="utf-8"))
             self.assertEqual(settings_restored, orig_settings)
-            self.assertFalse((home / ".claude" / "output-styles" / "moralmaxxing.md").exists())
-            self.assertFalse((home / ".codex" / "moralmaxxing.config.toml").exists())
-            self.assertFalse((home / ".config" / "opencode" / "agents" / "moralmaxxing.md").exists())
+            self.assertFalse((home / ".claude" / "agents" / "MMSystemPrompt.md").exists())
+            self.assertFalse((home / ".codex" / "workmaxxing.config.toml").exists())
+            self.assertFalse((home / ".config" / "opencode" / "agents" / "MMSystemPrompt.md").exists())
             self.assertFalse(manifest_path(home).exists())
 
     def test_undo_restores_vanilla_prompt_and_can_be_turned_on_again(self) -> None:
@@ -100,40 +92,39 @@ class SetupAndT3Tests(unittest.TestCase):
             (home / ".claude").mkdir(parents=True)
             claude_md = home / ".claude" / "CLAUDE.md"
             settings = home / ".claude" / "settings.json"
-            style = home / ".claude" / "output-styles" / "moralmaxxing.md"
+            style = home / ".claude" / "agents" / "MMSystemPrompt.md"
             orig_md = "- Always check the license before coding.\n- Keep builds green.\n"
             orig_settings = {"theme": "dark", "outputStyle": "Explanatory"}
             claude_md.write_text(orig_md, encoding="utf-8")
             settings.write_text(json.dumps(orig_settings), encoding="utf-8")
             cfg = config_path(home)
             cfg.parent.mkdir()
-            cfg.write_text(json.dumps({"providers": {"claude": {"persist_output_style": True}}}), encoding="utf-8")
+            cfg.write_text(json.dumps({}), encoding="utf-8")
 
             def setup(**kw):
                 run_setup(root, tools=("claude", "codex"), scope="user", home=home, dry_run=False, **kw)
 
             setup()
             setup(prompt_text="Changed prompt.")  # a second write must not spoil the way back
-            self.assertEqual(json.loads(settings.read_text(encoding="utf-8"))["outputStyle"], "moralmaxxing")
+            self.assertEqual(json.loads(settings.read_text(encoding="utf-8"))["agent"], "MMSystemPrompt")
 
             before = claude_md.read_text(encoding="utf-8")
             self.assertTrue(undo_setup(root, home=home, dry_run=True))
             self.assertEqual(claude_md.read_text(encoding="utf-8"), before)
 
             undo_setup(root, tools=("claude",), home=home)
-            self.assertNotIn("moralmaxxing", claude_md.read_text(encoding="utf-8"))
+            self.assertNotIn("workmaxxing", claude_md.read_text(encoding="utf-8"))
             self.assertNotIn("Changed prompt", claude_md.read_text(encoding="utf-8"))
             self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), orig_settings)
             self.assertFalse(style.exists())
-            self.assertEqual(list((home / ".moralmaxxing" / "bin").iterdir()), [])
             self.assertTrue(cfg.is_file())
-            self.assertTrue((home / ".codex" / "moralmaxxing.config.toml").is_file())  # other tool untouched
+            self.assertTrue((home / ".codex" / "workmaxxing.config.toml").is_file())  # other tool untouched
             self.assertEqual(undo_setup(root, tools=("claude",), home=home), [])
 
             setup()
             self.assertTrue(style.is_file())
             uninstall_setup(root, home=home, dry_run=False)
-            self.assertNotIn("moralmaxxing", claude_md.read_text(encoding="utf-8"))
+            self.assertNotIn("workmaxxing", claude_md.read_text(encoding="utf-8"))
             self.assertFalse(style.exists())
 
     def test_setup_is_the_default_everywhere_and_undo_puts_back_the_exact_settings(self) -> None:
@@ -165,7 +156,7 @@ class SetupAndT3Tests(unittest.TestCase):
                     self.assertFalse(any(active_prompts(home).values()))
                     for path, text in files.items():
                         self.assertEqual(path.read_text(encoding="utf-8"), text)
-                    self.assertFalse((home / ".claude" / "agents" / "moralmaxxing.md").exists())
+                    self.assertFalse((home / ".claude" / "agents" / "MMSystemPrompt.md").exists())
 
     def test_rules_load_once_when_the_prompt_is_replaced(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -177,29 +168,59 @@ class SetupAndT3Tests(unittest.TestCase):
             cfg.parent.mkdir()
             cfg.write_text(json.dumps({"providers": {"claude": {"default": False}}}), encoding="utf-8")
             run_setup(home, tools=("claude",), home=home, dry_run=False)
-            self.assertIn("moralmaxxing", claude_md.read_text(encoding="utf-8"))
+            self.assertIn("workmaxxing", claude_md.read_text(encoding="utf-8"))
 
             cfg.write_text("{}", encoding="utf-8")
             run_setup(home, tools=("claude",), home=home, dry_run=False)
             self.assertTrue(active_prompts(home)["claude"])
             self.assertEqual(claude_md.read_text(encoding="utf-8"), "- Mine.\n")
 
-    def test_cold_voice_is_remembered_and_can_be_switched_back(self) -> None:
+    def test_trims_come_and_go_with_the_prompt_and_respect_the_users_values(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp).resolve()
-            prompt = home / ".claude" / "agents" / "moralmaxxing.md"
+            settings = home / ".claude" / "settings.json"
+            settings.parent.mkdir()
+            shell = "CLAUDE_CODE_USE_POWERSHELL_TOOL"
 
-            def setup(**kw) -> str:
-                run_setup(home, tools=("claude",), home=home, dry_run=False, **kw)
-                return prompt.read_text(encoding="utf-8")
+            def on(original: dict) -> dict:
+                settings.write_text(json.dumps(original), encoding="utf-8")
+                run_setup(home, tools=("claude",), home=home, dry_run=False)
+                return json.loads(settings.read_text(encoding="utf-8"))
 
-            normal = setup()
-            cold = setup(voice="cold")
-            self.assertIn("You are cold", cold)
-            self.assertNotIn(DEFAULT_CONFIG["base_principles"][0], cold)
-            self.assertIn(DEFAULT_CONFIG["base_principles"][1], cold)
-            self.assertEqual(setup(), cold)
-            self.assertEqual(setup(voice="normal"), normal)
+            def off() -> dict:
+                undo_setup(home, home=home)
+                return json.loads(settings.read_text(encoding="utf-8"))
+
+            with patch("workmaxxing.setup.os.name", "nt"), patch("workmaxxing.setup.shutil.which", return_value="bash"):
+                original = {"env": {"MINE": "1"}}
+                data = on(original)
+                self.assertEqual(data["skillListingMaxDescChars"], 160)
+                self.assertEqual(data["env"], {"MINE": "1", shell: "0"})
+                self.assertEqual(off(), original)
+                self.assertNotIn("env", (on({}), off())[1])
+
+                theirs = {"env": {shell: "1"}, "skillListingMaxDescChars": 160}
+                self.assertEqual({k: v for k, v in on(theirs).items() if k != "agent"}, theirs)
+                self.assertEqual(off(), theirs)
+
+    def test_on_off_and_status(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            (home / ".claude").mkdir()
+
+            def out(*argv: str) -> str:
+                buf = io.StringIO()
+                with redirect_stdout(buf), patch("pathlib.Path.home", return_value=home):
+                    self.assertEqual(main(list(argv)), 0)
+                return buf.getvalue()
+
+            self.assertIn("[OFF] claude", out("status"))
+            self.assertIn("is on for claude", out("on"))
+            self.assertIn("[on] claude", out("status"))
+            self.assertFalse((home / ".codex").exists())
+            self.assertIn("Off.", out("off"))
+            self.assertIn("Already off", out("off"))
+            self.assertFalse(active_prompts(home)["claude"])
 
     def test_undo_keeps_an_agent_the_user_picked_after_setup(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -223,13 +244,8 @@ class SetupAndT3Tests(unittest.TestCase):
                 cfg.write_text(json.dumps({"base_principles": rules}), encoding="utf-8")
                 run_setup(home, tools=("claude",), home=home, dry_run=False)
                 self.assertEqual(json.loads(cfg.read_text(encoding="utf-8"))["base_principles"], expected)
-                prompt = (home / ".moralmaxxing" / "prompts" / "claude.md").read_text(encoding="utf-8")
+                prompt = (home / ".workmaxxing" / "prompts" / "claude.md").read_text(encoding="utf-8")
                 self.assertIn(expected[0], prompt)
-
-    def test_windows_wrapper_is_a_batch_file(self) -> None:
-        text = _claude_wrapper_content(Path("prompts") / "claude.md", mode="replace", exclude_dynamic=False, windows=True)
-        self.assertTrue(text.startswith("@echo off\n"))
-        self.assertIn('claude --system-prompt-file "%~dp0..\\prompts\\claude.md" %*', text)
 
     def test_undo_restores_trimmed_lines_when_file_is_unedited(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -269,7 +285,7 @@ class SetupAndT3Tests(unittest.TestCase):
                 rc = main(["prompt", "set", "--root", str(root), "--scope", "repo", "--text", "Be terse and direct.", "--write"])
             self.assertEqual(rc, 0)
             self.assertEqual(
-                (root / ".moralmaxxing" / "system-prompt.md").read_text(encoding="utf-8").strip(),
+                (root / ".workmaxxing" / "system-prompt.md").read_text(encoding="utf-8").strip(),
                 "Be terse and direct.",
             )
 
@@ -327,9 +343,9 @@ class SetupAndT3Tests(unittest.TestCase):
         self.assertIn("user: Fix retry loop in client.py", transcript)
         self.assertIn("Implemented backoff in client.py.", transcript)
 
-        with patch("moralmaxxing.cli.list_threads", return_value=threads), patch(
-            "moralmaxxing.cli.show_thread", return_value=payload
-        ), patch("moralmaxxing.cli.start_handoff_thread", return_value="thr-clean") as mock_start:
+        with patch("workmaxxing.cli.list_threads", return_value=threads), patch(
+            "workmaxxing.cli.show_thread", return_value=payload
+        ), patch("workmaxxing.cli.start_handoff_thread", return_value="thr-clean") as mock_start:
             buf = io.StringIO()
             with redirect_stdout(buf):
                 rc = main(["t3-handoff", "--project", ".", "--start", "--title", "Clean"])

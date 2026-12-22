@@ -2,14 +2,14 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from moralmaxxing.rules import (
+from workmaxxing.rules import (
     BLOCK_END,
     BLOCK_START,
     apply_to_file,
     audit_text,
     transform_text,
 )
-from moralmaxxing.targets import discover_context_assets, discover_mcp_servers, is_safe_user_instruction_path
+from workmaxxing.targets import discover_context_assets, discover_mcp_servers, is_safe_user_instruction_path
 
 
 class RulesAndTargetsTests(unittest.TestCase):

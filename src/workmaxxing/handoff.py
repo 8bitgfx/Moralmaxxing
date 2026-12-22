@@ -119,7 +119,7 @@ _PATH_PATTERN = re.compile(
 )
 
 _CMD_PATTERN = re.compile(
-    r"^\s*(?:\$|>\s*)?(git|pytest|python|python3|node|npm|pnpm|yarn|uv|cargo|go|make|moralmaxxing|claude|codex|opencode|agy|gh|t3)\b.+",
+    r"^\s*(?:\$|>\s*)?(git|pytest|python|python3|node|npm|pnpm|yarn|uv|cargo|go|make|workmaxxing|claude|codex|opencode|agy|gh|t3)\b.+",
     re.IGNORECASE,
 )
 
@@ -430,13 +430,13 @@ def summarize_openai_compat(
     timeout: int = 60,
 ) -> str:
     """Summarize via an OpenAI-compatible chat completions endpoint."""
-    base_url = (api_url or os.environ.get("MORALMAXXING_API_URL") or "").rstrip("/")
-    key = api_key or os.environ.get("MORALMAXXING_API_KEY") or ""
-    chosen_model = model or os.environ.get("MORALMAXXING_MODEL") or ""
+    base_url = (api_url or os.environ.get("WORKMAXXING_API_URL") or "").rstrip("/")
+    key = api_key or os.environ.get("WORKMAXXING_API_KEY") or ""
+    chosen_model = model or os.environ.get("WORKMAXXING_MODEL") or ""
 
     if not base_url or not chosen_model:
         raise ValueError(
-            "Set --api-url / MORALMAXXING_API_URL and --model / MORALMAXXING_MODEL "
+            "Set --api-url / WORKMAXXING_API_URL and --model / WORKMAXXING_MODEL "
             "for provider 'openai-compat'."
         )
 

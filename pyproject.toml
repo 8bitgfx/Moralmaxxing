@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "moralmaxxing"
+name = "workmaxxing"
 version = "0.1.0"
 description = "Trim bloated AI instruction files, audit context token overhead, and generate clean technical handoffs for Claude Code, Codex, OpenCode, Antigravity, and T3 Code."
 readme = "README.md"
@@ -12,7 +12,7 @@ requires-python = ">=3.10"
 dependencies = []
 
 [project.scripts]
-moralmaxxing = "moralmaxxing.cli:main"
+workmaxxing = "workmaxxing.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

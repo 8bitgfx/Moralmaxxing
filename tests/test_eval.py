@@ -5,8 +5,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from moralmaxxing.cli import main
-from moralmaxxing.eval import evaluate_responses, format_report_markdown, load_cases, load_responses_jsonl
+from workmaxxing.cli import main
+from workmaxxing.eval import evaluate_responses, format_report_markdown, load_cases, load_responses_jsonl
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

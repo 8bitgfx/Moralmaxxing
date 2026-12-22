@@ -1,4 +1,4 @@
-"""Install portable Moralmaxxing skills and commands for supported coding CLIs."""
+"""Install portable Workmaxxing skills and commands for supported coding CLIs."""
 
 from __future__ import annotations
 
@@ -39,9 +39,9 @@ def build_install_plan(
 
     base_root = root.resolve() if scope == "repo" else (home or Path.home()).resolve()
     src_root = (skills_dir or _skills_root()).resolve()
-    portable_skill = src_root / "moralmaxxing" / "SKILL.md"
-    opencode_cmd = src_root / "opencode" / "moralmaxxing.md"
-    claude_cmd = src_root / "claude" / "moralmaxxing.md"
+    portable_skill = src_root / "workmaxxing" / "SKILL.md"
+    opencode_cmd = src_root / "opencode" / "workmaxxing.md"
+    claude_cmd = src_root / "claude" / "workmaxxing.md"
 
     plans: list[SkillInstallPlan] = []
     if "claude" in wanted:
@@ -49,7 +49,7 @@ def build_install_plan(
             SkillInstallPlan(
                 tool="claude",
                 source=portable_skill,
-                destination=base_root / ".claude" / "skills" / "moralmaxxing" / "SKILL.md",
+                destination=base_root / ".claude" / "skills" / "workmaxxing" / "SKILL.md",
                 description="Claude Code skill",
             )
         )
@@ -57,7 +57,7 @@ def build_install_plan(
             SkillInstallPlan(
                 tool="claude",
                 source=claude_cmd,
-                destination=base_root / ".claude" / "commands" / "moralmaxxing.md",
+                destination=base_root / ".claude" / "commands" / "workmaxxing.md",
                 description="Claude Code slash command",
             )
         )
@@ -66,7 +66,7 @@ def build_install_plan(
             SkillInstallPlan(
                 tool="codex",
                 source=portable_skill,
-                destination=base_root / ".codex" / "skills" / "moralmaxxing" / "SKILL.md",
+                destination=base_root / ".codex" / "skills" / "workmaxxing" / "SKILL.md",
                 description="Codex skill",
             )
         )
@@ -76,7 +76,7 @@ def build_install_plan(
             SkillInstallPlan(
                 tool="opencode",
                 source=opencode_cmd,
-                destination=dest_base / "commands" / "moralmaxxing.md",
+                destination=dest_base / "commands" / "workmaxxing.md",
                 description="OpenCode command",
             )
         )
@@ -86,7 +86,7 @@ def build_install_plan(
             SkillInstallPlan(
                 tool="agy",
                 source=portable_skill,
-                destination=dest_base / "skills" / "moralmaxxing" / "SKILL.md",
+                destination=dest_base / "skills" / "workmaxxing" / "SKILL.md",
                 description="Antigravity skill",
             )
         )

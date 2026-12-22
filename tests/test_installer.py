@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from moralmaxxing.installer import build_install_plan, execute_install_plan
+from workmaxxing.installer import build_install_plan, execute_install_plan
 
 
 class InstallerTests(unittest.TestCase):

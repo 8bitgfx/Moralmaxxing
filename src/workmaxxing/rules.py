@@ -16,8 +16,8 @@ from typing import Sequence
 from .targets import estimate_tokens
 
 
-BLOCK_START = "<!-- moralmaxxing:direct-engineering:start -->"
-BLOCK_END = "<!-- moralmaxxing:direct-engineering:end -->"
+BLOCK_START = "<!-- workmaxxing:direct-engineering:start -->"
+BLOCK_END = "<!-- workmaxxing:direct-engineering:end -->"
 
 DEFAULT_PREFERENCES_BLOCK = f"""{BLOCK_START}
 - Start with the answer. No lectures, disclaimers, or recaps.

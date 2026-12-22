@@ -1,16 +1,16 @@
-"""One-shot reversible setup and uninstall for Moralmaxxing.
+"""One-shot reversible setup and uninstall for Workmaxxing.
 
 Uses each provider's documented, persistent customization mechanism:
-- Centralized editable config: <base>/.moralmaxxing/config.json
-- Shared + provider-specific prompts: <base>/.moralmaxxing/prompts/<tool>.md
-- Claude Code: ~/.claude/output-styles/<style>.md (keep-coding-instructions: true)
-  + outputStyle in ~/.claude/settings.json + launcher wrapper + CLAUDE.md
+- Centralized editable config: <base>/.workmaxxing/config.json
+- Shared + provider-specific prompts: <base>/.workmaxxing/prompts/<tool>.md
+- Claude Code: ~/.claude/agents/MMSystemPrompt.md + agent in ~/.claude/settings.json,
+  or a block in CLAUDE.md when the built-in prompt is kept
 - Codex: ~/.codex/<profile>.config.toml (developer_instructions or model_instructions_file)
   + AGENTS.md
 - OpenCode: ~/.config/opencode/agents/<agent>.md (mode: primary) + AGENTS.md
 - Antigravity (agy): ~/.gemini/GEMINI.md / .agent/rules/direct-engineering.md
 - Portable skills & slash commands for each selected tool
-- Reversible manifest: <base>/.moralmaxxing/manifest.json (used by `moralmaxxing uninstall`)
+- Reversible manifest: <base>/.workmaxxing/manifest.json (used by `workmaxxing uninstall`)
 """
 
 from __future__ import annotations
@@ -18,12 +18,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import os
+import shutil
 from pathlib import Path
 from typing import Any, Iterable
 
 from .config import (
     CLAUDE_AGENT,
+    CLAUDE_TRIMS,
     DEFAULT_CONFIG,
+    WINDOWS_TRIMS,
     codex_default_line,
     config_path,
     detect_providers,
@@ -46,7 +49,7 @@ from .targets import SUPPORTED_TOOLS, select_targets
 
 @dataclass(frozen=True)
 class SetupAction:
-    kind: str  # "config", "prompt", "output-style", "settings", "wrapper", "instructions", "skill", "manifest"
+    kind: str  # "config", "prompt", "system-prompt", "settings", "override", "instructions", "skill", "manifest"
     tool: str
     path: Path
     status: str  # "would-create", "created", "would-update", "updated", "unchanged", "would-remove", "removed", "would-restore", "restored"
@@ -78,7 +81,8 @@ def _write_managed_file(
     if not dry_run:
         path.parent.mkdir(parents=True, exist_ok=True)
         bak_path: Path | None = None
-        if backup and existed:
+        ours = manifest is not None and str(path.resolve()) in manifest["created_files"]
+        if backup and existed and not ours:
             bak_path = path.with_suffix(path.suffix + ".bak")
             if not bak_path.exists():
                 bak_path.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
@@ -89,6 +93,34 @@ def _write_managed_file(
             else:
                 record_created_file(manifest, path)
     return status
+
+
+def _get(data: dict[str, Any], key: str) -> Any:
+    """Value at a dotted key such as env.NAME, or None."""
+    for part in key.split("."):
+        data = data.get(part) if isinstance(data, dict) else None  # type: ignore[assignment]
+    return data
+
+
+def _put(data: dict[str, Any], key: str, value: Any) -> None:
+    """Set a dotted key; None removes it, along with a parent that is left empty."""
+    head, _, rest = key.partition(".")
+    if rest:
+        child = data.get(head) if isinstance(data.get(head), dict) else {}
+        _put(child, rest, value)
+        data[head] = child
+        if not child:
+            del data[head]
+    elif value is None:
+        data.pop(head, None)
+    else:
+        data[head] = value
+
+
+def _claude_trims() -> dict[str, Any]:
+    if os.name == "nt" and (shutil.which("bash") or shutil.which("git")):
+        return {**CLAUDE_TRIMS, **WINDOWS_TRIMS}
+    return dict(CLAUDE_TRIMS)
 
 
 def _update_json_setting(
@@ -107,21 +139,21 @@ def _update_json_setting(
         if not isinstance(raw, dict):
             raise ValueError(f"Expected JSON object in {path}")
         data = raw
-        if data.get(key) == value:
+        if _get(data, key) == value:
             return "unchanged"
         status = "would-update" if dry_run else "updated"
     else:
         status = "would-create" if dry_run else "created"
 
     if not dry_run:
-        had_key = key in data
-        previous_value = data.get(key)
+        previous_value = _get(data, key)
+        had_key = previous_value is not None
         path.parent.mkdir(parents=True, exist_ok=True)
         if backup and existed:
             bak_path = path.with_suffix(path.suffix + ".bak")
             if not bak_path.exists():
                 bak_path.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
-        data[key] = value
+        _put(data, key, value)
         path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         if manifest is not None:
             if existed:
@@ -140,25 +172,6 @@ def _swap_codex_default(text: str, new_line: str | None) -> str:
     index = next(i for i, line in enumerate(lines) if line.strip() == old_line)
     lines[index : index + 1] = [new_line + "\n"] if new_line else []
     return "".join(lines)
-
-
-def _claude_wrapper_content(prompt_path: Path, *, mode: str, exclude_dynamic: bool, windows: bool) -> str:
-    flag = "--append-system-prompt-file" if mode == "append" else "--system-prompt-file"
-    extra = " --exclude-dynamic-system-prompt-sections" if exclude_dynamic else ""
-    if windows:
-        # .cmd, not .ps1: Windows blocks unsigned PowerShell scripts by default. The path is relative
-        # to the script so that no character in the user's folder name needs escaping.
-        return (
-            "@echo off\n"
-            "rem Generated by Moralmaxxing - runs Claude Code with your managed system prompt file.\n"
-            f'claude {flag} "%~dp0..\\prompts\\{prompt_path.name}"{extra} %*\n'
-        )
-    escaped = str(prompt_path).replace("'", "'\"'\"'")
-    return (
-        "#!/usr/bin/env sh\n"
-        "# Generated by Moralmaxxing — runs Claude Code with your managed system prompt file.\n"
-        f"exec claude {flag} '{escaped}'{extra} \"$@\"\n"
-    )
 
 
 def _resolve_tools(tools: Iterable[str] | None, home_dir: Path, cfg: dict[str, Any]) -> tuple[str, ...]:
@@ -197,13 +210,11 @@ def run_setup(
     mode: str | None = None,
     profile: str | None = None,
     agent: str | None = None,
-    voice: str | None = None,
-    exclude_dynamic: bool | None = None,
     remove_flagged: bool = True,
     dry_run: bool = True,
     backup: bool = True,
 ) -> list[SetupAction]:
-    """Configure centralized behavior config, provider configs, wrappers, rules, and skills."""
+    """Configure centralized behavior config, provider configs, rules, and skills."""
     if scope not in ("repo", "user", "all"):
         raise ValueError(f"Unsupported scope: {scope!r} (expected repo, user, or all)")
     if mode is not None and mode not in ("append", "replace"):
@@ -223,9 +234,6 @@ def run_setup(
     for sc in config_scopes:
         base = root_dir if sc == "repo" else home_dir
         cfg = load_config(base)
-        new_voice = voice is not None and voice != cfg.get("voice")
-        if new_voice:
-            cfg["voice"] = voice
         manifest = load_manifest(base)
         wanted = _resolve_tools(tools, home_dir, cfg)
 
@@ -241,15 +249,15 @@ def run_setup(
             )
             actions.append(SetupAction("config", "all", cfg_file, cfg_status, "Centralized behavior config"))
 
-        elif new_voice or upgrade_old_rules(json.loads(cfg_file.read_text(encoding="utf-8"))):
+        elif upgrade_old_rules(json.loads(cfg_file.read_text(encoding="utf-8"))):
             cfg_status = _write_managed_file(
                 cfg_file, json.dumps(cfg, indent=2) + "\n", dry_run=dry_run, backup=False
             )
-            actions.append(SetupAction("config", "all", cfg_file, cfg_status, f"Voice: {cfg['voice']}" if new_voice else "New default rules"))
+            actions.append(SetupAction("config", "all", cfg_file, cfg_status, "New default rules"))
 
         # Shared system prompt file
         shared_body = explicit_prompt if explicit_prompt is not None else render_provider_prompt(cfg, None)
-        managed_prompt = base / ".moralmaxxing" / "system-prompt.md"
+        managed_prompt = base / ".workmaxxing" / "system-prompt.md"
         actions.append(
             SetupAction(
                 "prompt",
@@ -270,7 +278,7 @@ def run_setup(
                 if explicit_prompt is not None
                 else render_provider_prompt(cfg, tool)
             ).strip() + "\n"
-            tool_prompt_path = base / ".moralmaxxing" / "prompts" / f"{tool}.md"
+            tool_prompt_path = base / ".workmaxxing" / "prompts" / f"{tool}.md"
             actions.append(
                 SetupAction(
                     "prompt",
@@ -283,49 +291,7 @@ def run_setup(
 
             if tool == "claude":
                 c_mode = mode or str(p_cfg.get("mode", "append"))
-                c_excl = bool(p_cfg.get("exclude_dynamic", False)) if exclude_dynamic is None else exclude_dynamic
-                style_name = str(p_cfg.get("output_style", "moralmaxxing"))
-                persist_style = bool(p_cfg.get("persist_output_style", True))
-
-                # Claude output style (always generated; only persisted in settings.json when persist_output_style is True)
                 claude_dir = (root_dir / ".claude") if sc == "repo" else (home_dir / ".claude")
-                style_path = claude_dir / "output-styles" / f"{style_name}.md"
-                keep_coding = "false" if c_mode == "replace" else "true"
-                style_text = (
-                    "---\n"
-                    f"name: {style_name}\n"
-                    "description: Lean direct engineering output style managed by Moralmaxxing\n"
-                    f"keep-coding-instructions: {keep_coding}\n"
-                    "---\n\n"
-                    f"{tool_body}"
-                )
-                actions.append(
-                    SetupAction(
-                        "output-style",
-                        "claude",
-                        style_path,
-                        _write_managed_file(style_path, style_text, dry_run=dry_run, backup=backup, manifest=manifest),
-                        f"Claude Code output style ({style_name})",
-                    )
-                )
-                if persist_style:
-                    settings_path = claude_dir / ("settings.local.json" if sc == "repo" else "settings.json")
-                    actions.append(
-                        SetupAction(
-                            "settings",
-                            "claude",
-                            settings_path,
-                            _update_json_setting(
-                                settings_path,
-                                "outputStyle",
-                                style_name,
-                                dry_run=dry_run,
-                                backup=backup,
-                                manifest=manifest,
-                            ),
-                            f'Set outputStyle="{style_name}"',
-                        )
-                    )
 
                 # The default for every session. `agent` runs the main thread with that agent's own prompt
                 # in place of the built-in one; an output style only adds to it.
@@ -335,7 +301,7 @@ def run_setup(
                     agent_text = (
                         "---\n"
                         f"name: {CLAUDE_AGENT}\n"
-                        "description: The main session's system prompt, managed by Moralmaxxing. Not for delegation.\n"
+                        "description: The main session's system prompt, managed by Workmaxxing. Not for delegation.\n"
                         "---\n\n"
                         f"{tool_body}"
                     )
@@ -360,43 +326,27 @@ def run_setup(
                             "Default for new sessions: CLI, T3 Code, app",
                         )
                     )
-
-                # Launcher wrapper script for explicit CLI flag usage
-                is_win = os.name == "nt"
-                wrapper_name = "claude-direct.cmd" if is_win else "claude-direct"
-                wrapper_path = base / ".moralmaxxing" / "bin" / wrapper_name
-                wrapper_text = _claude_wrapper_content(
-                    tool_prompt_path,
-                    mode=c_mode,
-                    exclude_dynamic=c_excl,
-                    windows=is_win,
-                )
-                w_status = _write_managed_file(wrapper_path, wrapper_text, dry_run=dry_run, backup=backup, manifest=manifest)
-                if not dry_run and not is_win and wrapper_path.exists():
-                    wrapper_path.chmod(wrapper_path.stat().st_mode | 0o111)
-                actions.append(
-                    SetupAction(
-                        "wrapper",
-                        "claude",
-                        wrapper_path,
-                        w_status,
-                        f"Claude wrapper ({c_mode} mode)",
-                    )
-                )
+                    current = json.loads(agent_settings.read_text(encoding="utf-8")) if agent_settings.is_file() else {}
+                    for key, value in (_claude_trims() if p_cfg.get("trim", True) else {}).items():
+                        if _get(current, key) is None:
+                            st = _update_json_setting(
+                                agent_settings, key, value, dry_run=dry_run, backup=backup, manifest=manifest
+                            )
+                            actions.append(SetupAction("settings", "claude", agent_settings, st, f"{key} = {value}"))
 
             elif tool == "codex":
-                c_profile = profile or str(p_cfg.get("profile", "moralmaxxing"))
+                c_profile = profile or str(p_cfg.get("profile", "workmaxxing"))
                 c_cfg_mode = str(p_cfg.get("config_mode", "developer_instructions"))
                 codex_dir = (root_dir / ".codex") if sc == "repo" else (home_dir / ".codex")
                 codex_profile_path = codex_dir / f"{c_profile}.config.toml"
                 if c_cfg_mode == "model_instructions_file":
                     toml_text = (
-                        f"# Generated by Moralmaxxing — load with: codex -p {c_profile}\n"
+                        f"# Generated by Workmaxxing — load with: codex -p {c_profile}\n"
                         f'model_instructions_file = "{tool_prompt_path.as_posix()}"\n'
                     )
                 else:
                     toml_text = (
-                        f"# Generated by Moralmaxxing — load with: codex -p {c_profile}\n"
+                        f"# Generated by Workmaxxing — load with: codex -p {c_profile}\n"
                         f"developer_instructions = {_toml_multiline(tool_body)}\n"
                     )
                 actions.append(
@@ -428,7 +378,7 @@ def run_setup(
                     actions.append(SetupAction("settings", "codex", codex_config, st, "Default for new sessions"))
 
             elif tool == "opencode":
-                o_agent = agent or str(p_cfg.get("agent", "moralmaxxing"))
+                o_agent = agent or str(p_cfg.get("agent", "workmaxxing"))
                 o_mode = str(p_cfg.get("agent_mode", "primary"))
                 oc_dir = (root_dir / ".opencode") if sc == "repo" else (home_dir / ".config" / "opencode")
                 agent_path = oc_dir / "agents" / f"{o_agent}.md"
@@ -521,8 +471,6 @@ def run_setup(
 def _override_owner(path: Path, base: Path) -> str | None:
     """Return the tool whose prompt a setup-written file overrides, or None for other files."""
     owners = {
-        base / ".moralmaxxing" / "bin": "claude",
-        base / ".claude" / "output-styles": "claude",
         base / ".claude" / "agents": "claude",
         base / ".config" / "opencode" / "agents": "opencode",
         base / ".opencode" / "agents": "opencode",
@@ -533,7 +481,7 @@ def _override_owner(path: Path, base: Path) -> str | None:
 
 
 def _original_instructions(current: str, backup: Path | None) -> str:
-    """Instruction text without Moralmaxxing.
+    """Instruction text without Workmaxxing.
 
     The backup is used only when the user has not edited the file since setup, because it also
     brings back lines setup trimmed. Otherwise just the managed block is taken out.
@@ -598,12 +546,12 @@ def _undo_scope(
 
     # Settings that select our prompt: put back the old value, unless the user has picked another since.
     providers = load_config(base).get("providers") or {}
-    style = str((providers.get("claude") or {}).get("output_style", "moralmaxxing"))
-    oc_agent = str((providers.get("opencode") or {}).get("agent", "moralmaxxing"))
+    oc_agent = str((providers.get("opencode") or {}).get("agent", "workmaxxing"))
     claude_settings = base / ".claude" / ("settings.local.json" if scope == "repo" else "settings.json")
     oc_settings = (base if scope == "repo" else base / ".config" / "opencode") / "opencode.json"
+    names = (CLAUDE_AGENT, oc_agent)
     for tool, path, ours in (
-        ("claude", claude_settings, {"agent": CLAUDE_AGENT, "outputStyle": style}),
+        ("claude", claude_settings, {"agent": CLAUDE_AGENT, **CLAUDE_TRIMS, **WINDOWS_TRIMS}),
         ("opencode", oc_settings, {"default_agent": oc_agent}),
     ):
         if tool not in tools:
@@ -618,14 +566,15 @@ def _undo_scope(
         if not path.is_file():
             continue
         data = json.loads(path.read_text(encoding="utf-8"))
-        reverted = [k for k, value in ours.items() if isinstance(data, dict) and data.get(k) in (value, "moralmaxxing")]
+        # The agent name is unmistakably ours. Any other value could be the user's own, so it needs a record.
+        reverted = [
+            k for k, value in ours.items()
+            if isinstance(data, dict) and _get(data, k) == value and (k in entries or was_created or value in names)
+        ]
         if not reverted:
             continue
         for k in reverted:
-            if k in entries and entries[k].get("had_key"):
-                data[k] = entries[k].get("previous_value")
-            else:
-                del data[k]
+            _put(data, k, entries[k].get("previous_value") if k in entries else None)
         if was_created and not data:
             if not dry_run:
                 path.unlink()
@@ -641,7 +590,7 @@ def _undo_scope(
         manifest["codex_default"] = None
         if codex_config.is_file():
             text = codex_config.read_text(encoding="utf-8")
-            line = codex_default_line(base / ".moralmaxxing" / "prompts" / "codex.md")
+            line = codex_default_line(base / ".workmaxxing" / "prompts" / "codex.md")
             if top_level_toml_line(text, "model_instructions_file") == line:
                 if not dry_run:
                     codex_config.write_text(_swap_codex_default(text, previous), encoding="utf-8")
@@ -653,7 +602,7 @@ def _undo_scope(
         if action:
             actions.append(action)
 
-    # Launcher wrapper, Claude agent, output style, Codex profile, OpenCode agent
+    # Claude agent, Codex profile, OpenCode agent
     for key in list(created):
         path = Path(key)
         owner = _override_owner(path, base)
@@ -662,6 +611,7 @@ def _undo_scope(
         if path.exists():
             if not dry_run:
                 path.unlink()
+                path.with_suffix(path.suffix + ".bak").unlink(missing_ok=True)  # an earlier version of our own file
             actions.append(SetupAction("override", owner, path, removed, "created by setup"))
         created.remove(key)
     for key, backup_str in list(modified.items()):
@@ -687,7 +637,7 @@ def undo_setup(
     home: Path | None = None,
     dry_run: bool = False,
 ) -> list[SetupAction]:
-    """Go back to each CLI's vanilla system prompt, keeping Moralmaxxing's config and skills."""
+    """Go back to each CLI's vanilla system prompt, keeping Workmaxxing's config and skills."""
     if scope not in ("repo", "user", "all"):
         raise ValueError(f"Unsupported scope: {scope!r} (expected repo, user, or all)")
     wanted = tuple(tools) if tools else SUPPORTED_TOOLS
@@ -714,7 +664,7 @@ def uninstall_setup(
     home: Path | None = None,
     dry_run: bool = True,
 ) -> list[SetupAction]:
-    """Reverse changes recorded in Moralmaxxing's manifest."""
+    """Reverse changes recorded in Workmaxxing's manifest."""
     if scope not in ("repo", "user", "all"):
         raise ValueError(f"Unsupported scope: {scope!r} (expected repo, user, or all)")
 
@@ -744,10 +694,7 @@ def uninstall_setup(
             status = "would-restore" if dry_run else "restored"
             if not dry_run:
                 data = json.loads(target.read_text(encoding="utf-8"))
-                if entry.get("had_key"):
-                    data[key] = entry.get("previous_value")
-                else:
-                    data.pop(key, None)
+                _put(data, key, entry.get("previous_value"))
                 target.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
             actions.append(SetupAction("settings", "all", target, status, f"revert key '{key}'"))
 
@@ -770,6 +717,7 @@ def uninstall_setup(
             status = "would-remove" if dry_run else "removed"
             if not dry_run:
                 created.unlink(missing_ok=True)
+                created.with_suffix(created.suffix + ".bak").unlink(missing_ok=True)
             actions.append(SetupAction("file", "all", created, status, "created by setup"))
 
         if not dry_run:

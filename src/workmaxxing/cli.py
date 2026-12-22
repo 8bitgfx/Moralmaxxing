@@ -1,4 +1,4 @@
-"""Command-line interface for Moralmaxxing."""
+"""Command-line interface for Workmaxxing."""
 
 from __future__ import annotations
 
@@ -9,7 +9,8 @@ import sys
 from typing import Sequence
 
 from . import __version__
-from .config import DEFAULT_CONFIG, VOICES, active_prompts, config_path, detect_providers, load_config, manifest_path
+from .config import CLAUDE_AGENT, DEFAULT_CONFIG, active_prompts, config_path, detect_providers, load_config, manifest_path
+from .context import format_costs, measure, switch
 from .eval import (
     evaluate_responses,
     format_report_markdown,
@@ -43,6 +44,10 @@ from .t3 import (
     thread_payload_to_transcript,
 )
 from .targets import SUPPORTED_TOOLS, discover_context_assets, discover_mcp_servers, select_targets
+
+
+def _names(raw: str | None) -> list[str]:
+    return [part.strip() for part in (raw or "").split(",") if part.strip()]
 
 
 def _parse_tools(raw: str | None) -> list[str] | None:
@@ -82,6 +87,13 @@ def _cmd_audit(args: argparse.Namespace) -> int:
 
 def _cmd_budget(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
+    if args.off or args.on:
+        path = switch(root, off=_names(args.off), on=_names(args.on))
+        print(f"Saved in {path}. New sessions in this folder use it.")
+        return 0
+    if args.live:
+        print(format_costs(measure(root)))
+        return 0
     assets = discover_context_assets(root, tools=_parse_tools(args.tools), scope=args.scope)
     if not assets:
         print("No instruction, rule, skill, or command files found for the selected scope/tools.")
@@ -185,10 +197,10 @@ def _cmd_handoff(args: argparse.Namespace) -> int:
 
 def _print_active_prompts() -> None:
     state = active_prompts(Path.home().resolve())
-    print("\nSystem prompt of a new session:")
+    print(f"{CLAUDE_AGENT} in new sessions:")
     for tool, replaced in state.items():
         where = " (CLI, T3 Code, app)" if tool == "claude" else ""
-        print(f"  [{'replaced' if replaced else 'NOT REPLACED'}] {tool}{where}")
+        print(f"  [{'on' if replaced else 'OFF'}] {tool}{where}")
 
 
 def _cmd_setup(args: argparse.Namespace) -> int:
@@ -203,8 +215,6 @@ def _cmd_setup(args: argparse.Namespace) -> int:
         mode=args.mode,
         profile=args.profile,
         agent=args.agent,
-        voice=args.voice,
-        exclude_dynamic=True if args.exclude_dynamic else None,
         remove_flagged=not args.keep_flagged,
         dry_run=not args.write,
         backup=not args.no_backup,
@@ -219,6 +229,23 @@ def _cmd_setup(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_on(args: argparse.Namespace) -> int:
+    tools = _parse_tools(args.tools) or ["claude"]
+    run_setup(Path.cwd(), tools=tools, scope="user", dry_run=False)
+    state = active_prompts(Path.home().resolve())
+    failed = [t for t in tools if state.get(t) is False]
+    if failed:
+        raise RuntimeError(f"The prompt of {', '.join(failed)} was not replaced. See: workmaxxing setup --tools {failed[0]}")
+    print(f"{CLAUDE_AGENT} is on for {', '.join(tools)}. New sessions use it. Off: workmaxxing off")
+    return 0
+
+
+def _cmd_off(args: argparse.Namespace) -> int:
+    done = undo_setup(Path.cwd(), tools=_parse_tools(args.tools), scope="user")
+    print("Off. New sessions use the vanilla prompt." if done else "Already off.")
+    return 0
+
+
 def _cmd_undo(args: argparse.Namespace) -> int:
     actions = undo_setup(
         Path(args.root).resolve(),
@@ -230,12 +257,12 @@ def _cmd_undo(args: argparse.Namespace) -> int:
         extra = f" ({act.detail})" if act.detail else ""
         print(f"[{act.status}] {act.kind}/{act.tool}: {act.path}{extra}")
     if not actions:
-        print("Nothing to undo: no Moralmaxxing prompt is active in this scope.")
+        print("Nothing to undo: no Workmaxxing prompt is active in this scope.")
     elif args.dry_run:
         print("\nDry run only. Re-run without --dry-run to go back to the vanilla system prompt.")
     else:
         print("\nBack to the vanilla system prompt. Start a new session to use it.")
-        print("Turn it on again: moralmaxxing setup --write (same --scope and --tools).")
+        print("Turn it on again: workmaxxing setup --write (same --scope and --tools).")
     return 0
 
 
@@ -246,14 +273,16 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
         extra = f" ({act.detail})" if act.detail else ""
         print(f"[{act.status}] {act.kind}: {act.path}{extra}")
     if not args.write:
-        print("\nDry run only. Re-run with --write to restore backups and remove Moralmaxxing-created files.")
+        print("\nDry run only. Re-run with --write to restore backups and remove Workmaxxing-created files.")
     return 0
 
 
 def _cmd_status(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
     base = root if args.scope == "repo" else Path.home().resolve()
-    print("Detected providers:")
+    if args.scope == "user":
+        _print_active_prompts()
+    print("\nDetected providers:")
     for prov in detect_providers():
         exe = prov.executable or "not on PATH"
         cfg_state = "dir exists" if prov.config_dir_exists else "no dir"
@@ -265,8 +294,6 @@ def _cmd_status(args: argparse.Namespace) -> int:
     print(f"\nScope ({args.scope}):")
     print(f"  config:   {c_path} ({'present' if c_path.is_file() else 'missing (using defaults)'})")
     print(f"  manifest: {m_path} ({'present' if m_path.is_file() else 'not installed'})")
-    if args.scope == "user":
-        _print_active_prompts()
     return 0
 
 
@@ -294,13 +321,13 @@ def _cmd_config(args: argparse.Namespace) -> int:
 def _cmd_prompt(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
     base = root if args.scope == "repo" else Path.home().resolve()
-    prompt_path = base / ".moralmaxxing" / "system-prompt.md"
+    prompt_path = base / ".workmaxxing" / "system-prompt.md"
 
     if args.prompt_action == "show":
         found_any = False
         candidates = [
             ("managed system prompt", prompt_path),
-            ("claude system prompt", base / ".moralmaxxing" / "prompts" / "claude.md"),
+            ("claude system prompt", base / ".workmaxxing" / "prompts" / "claude.md"),
             ("codex profile", (root / ".codex" if args.scope == "repo" else Path.home().resolve() / ".codex") / f"{args.profile}.config.toml"),
             ("opencode agent", (root / ".opencode" if args.scope == "repo" else Path.home().resolve() / ".config" / "opencode") / "agents" / f"{args.agent}.md"),
         ]
@@ -326,18 +353,18 @@ def _cmd_prompt(args: argparse.Namespace) -> int:
 
     actions = run_setup(
         root,
+        tools=[t for t, on in active_prompts(Path.home().resolve()).items() if on] or ["claude"],
         scope=args.scope,
         prompt_text=new_text,
         mode=args.mode,
         profile=args.profile,
         agent=args.agent,
-        exclude_dynamic=args.exclude_dynamic,
         remove_flagged=True,
         dry_run=not args.write,
         backup=not args.no_backup,
     )
     for act in actions:
-        if act.kind in ("prompt", "wrapper", "config"):
+        if act.kind in ("prompt", "system-prompt", "config"):
             print(f"[{act.status}] {act.kind}/{act.tool}: {act.path}")
     if not args.write:
         print("\nDry run only. Re-run with --write to update the system prompt and CLI configs.")
@@ -503,7 +530,7 @@ def _cmd_fp_bench(args: argparse.Namespace) -> int:
 
 def _cmd_launch(args: argparse.Namespace) -> int:
     prompt_file = Path(args.prompt_file) if args.prompt_file else None
-    managed = Path.home() / ".moralmaxxing" / "prompts" / f"{args.tool}.md"
+    managed = Path.home() / ".workmaxxing" / "prompts" / f"{args.tool}.md"
     if prompt_file is None and managed.is_file():
         prompt_file = managed
     extra = list(args.extra_args)
@@ -549,7 +576,7 @@ def _cmd_install_skills(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="moralmaxxing",
+        prog="workmaxxing",
         description=(
             "Audit context token overhead, trim bloated user-owned AI instruction files, "
             "and generate clean technical handoffs for Claude Code, Codex, OpenCode, Antigravity, and T3 Code."
@@ -559,6 +586,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub = parser.add_subparsers(dest="command", required=True)
     tools_help = f"Comma-separated subset of: {', '.join(SUPPORTED_TOOLS)}"
+
+    p_on = sub.add_parser("on", help=f"Use {CLAUDE_AGENT} in every new session (Claude Code; others with --tools).")
+    p_on.add_argument("--tools", help=tools_help + " (default: claude)")
+    p_on.set_defaults(func=_cmd_on)
+    p_off = sub.add_parser("off", help="Go back to the vanilla system prompt.")
+    p_off.add_argument("--tools", help=tools_help + " (default: all)")
+    p_off.set_defaults(func=_cmd_off)
 
     p_audit = sub.add_parser("audit", help="Audit user-owned instruction files for repetitive bloat and token cost.")
     p_audit.add_argument("--root", default=".", help="Repository root (default: .)")
@@ -572,6 +606,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_budget.add_argument("--tools", help=tools_help)
     p_budget.add_argument("--scope", choices=("repo", "user", "all"), default="repo")
     p_budget.add_argument("--mcp", action="store_true", help="Also list configured MCP servers per provider.")
+    p_budget.add_argument("--live", action="store_true", help="Ask Claude Code what each MCP server, plugin and skill set really costs in this folder. Uses no quota.")
+    p_budget.add_argument("--off", metavar="NAMES", help="Switch these off for Claude Code in this folder (names from --live).")
+    p_budget.add_argument("--on", metavar="NAMES", help="Switch them back on.")
     p_budget.set_defaults(func=_cmd_budget)
 
     p_apply = sub.add_parser("apply", help="Preview or apply direct-engineering preferences and optional trims.")
@@ -594,11 +631,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_setup.add_argument("--scope", choices=("repo", "user", "all"), default="user")
     p_setup.add_argument("--prompt-file", help="Override rendered prompt with a custom file.")
     p_setup.add_argument("--prompt", help="Override rendered prompt with inline text.")
-    p_setup.add_argument("--mode", choices=("append", "replace"), default=None, help="Claude wrapper mode override.")
+    p_setup.add_argument("--mode", choices=("append", "replace"), default=None, help="replace the built-in Claude prompt, or append to it.")
     p_setup.add_argument("--profile", default=None, help="Codex config profile name override.")
     p_setup.add_argument("--agent", default=None, help="OpenCode agent name override.")
-    p_setup.add_argument("--exclude-dynamic", action="store_true", help="Pass --exclude-dynamic-system-prompt-sections in Claude wrapper.")
-    p_setup.add_argument("--voice", choices=tuple(VOICES), default=None, help="How agents talk; remembered in config.json.")
     p_setup.add_argument("--keep-flagged", action="store_true", help="Do not remove flagged bloat lines from instruction files.")
     p_setup.add_argument("--no-backup", action="store_true", help="Skip creating .bak backup files.")
     p_setup.add_argument("--write", action="store_true", help="Write changes (default is dry-run).")
@@ -616,7 +651,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_uninstall = sub.add_parser(
         "uninstall",
-        help="Reverse Moralmaxxing changes recorded in manifest.json (restore backups and remove created files).",
+        help="Reverse Workmaxxing changes recorded in manifest.json (restore backups and remove created files).",
     )
     p_uninstall.add_argument("--root", default=".", help="Repository root (default: .)")
     p_uninstall.add_argument("--scope", choices=("repo", "user", "all"), default="user")
@@ -644,13 +679,12 @@ def build_parser() -> argparse.ArgumentParser:
         sp = p_prompt_sub.add_parser(action_name)
         sp.add_argument("--root", default=".", help="Repository root (default: .)")
         sp.add_argument("--scope", choices=("repo", "user"), default="user")
-        sp.add_argument("--profile", default="moralmaxxing", help="Codex profile name.")
-        sp.add_argument("--agent", default="moralmaxxing", help="OpenCode agent name.")
+        sp.add_argument("--profile", default="workmaxxing", help="Codex profile name.")
+        sp.add_argument("--agent", default="workmaxxing", help="OpenCode agent name.")
         if action_name == "set":
             sp.add_argument("--file", help="Read new system prompt from file path (or '-' for stdin).")
             sp.add_argument("--text", help="Inline new system prompt text.")
             sp.add_argument("--mode", choices=("append", "replace"), default="append")
-            sp.add_argument("--exclude-dynamic", action="store_true")
             sp.add_argument("--no-backup", action="store_true")
             sp.add_argument("--write", action="store_true", help="Write changes (default is dry-run).")
         sp.set_defaults(func=_cmd_prompt)
@@ -661,9 +695,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_handoff.add_argument("--dir", help="Optional folder to search when using --latest.")
     p_handoff.add_argument("--format", choices=SUPPORTED_FORMATS, default="auto", help="Transcript format (default: auto).")
     p_handoff.add_argument("--provider", choices=("local", "openai-compat", "cli"), default="local")
-    p_handoff.add_argument("--api-url", help="OpenAI-compatible API base URL (env: MORALMAXXING_API_URL).")
-    p_handoff.add_argument("--api-key", help="API key (env: MORALMAXXING_API_KEY).")
-    p_handoff.add_argument("--model", help="Model name (env: MORALMAXXING_MODEL).")
+    p_handoff.add_argument("--api-url", help="OpenAI-compatible API base URL (env: WORKMAXXING_API_URL).")
+    p_handoff.add_argument("--api-key", help="API key (env: WORKMAXXING_API_KEY).")
+    p_handoff.add_argument("--model", help="Model name (env: WORKMAXXING_MODEL).")
     p_handoff.add_argument("--cli-command", help="Local CLI command (argv parsed without shell=True).")
     p_handoff.add_argument("--max-chars", type=int, default=4000, help="Max output chars for local mode.")
     p_handoff.add_argument("--copy", action="store_true", help="Copy handoff summary to the OS clipboard.")
@@ -679,9 +713,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_t3.add_argument("--messages", type=int, default=40, help="Number of latest messages to read.")
     p_t3.add_argument("--base-dir", help="Optional T3 Code base dir.")
     p_t3.add_argument("--provider", choices=("local", "openai-compat", "cli"), default="local")
-    p_t3.add_argument("--api-url", help="OpenAI-compatible API base URL (env: MORALMAXXING_API_URL).")
-    p_t3.add_argument("--api-key", help="API key (env: MORALMAXXING_API_KEY).")
-    p_t3.add_argument("--model", help="Model name (env: MORALMAXXING_MODEL).")
+    p_t3.add_argument("--api-url", help="OpenAI-compatible API base URL (env: WORKMAXXING_API_URL).")
+    p_t3.add_argument("--api-key", help="API key (env: WORKMAXXING_API_KEY).")
+    p_t3.add_argument("--model", help="Model name (env: WORKMAXXING_MODEL).")
     p_t3.add_argument("--cli-command", help="Local CLI command (argv parsed without shell=True).")
     p_t3.add_argument("--max-chars", type=int, default=4000, help="Max output chars for local mode.")
     p_t3.add_argument("--copy", action="store_true", help="Copy handoff summary to clipboard.")
@@ -700,9 +734,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--responses", help="Score saved JSONL responses offline (fields: id, response).")
     p_eval.add_argument("--provider", choices=("openai-compat", "cli"), help="Run live cases against a model/CLI.")
     p_eval.add_argument("--instructions-file", help="Optional system/instructions file for live A/B runs.")
-    p_eval.add_argument("--api-url", help="OpenAI-compatible API base URL (env: MORALMAXXING_API_URL).")
-    p_eval.add_argument("--api-key", help="API key (env: MORALMAXXING_API_KEY).")
-    p_eval.add_argument("--model", help="Model name (env: MORALMAXXING_MODEL).")
+    p_eval.add_argument("--api-url", help="OpenAI-compatible API base URL (env: WORKMAXXING_API_URL).")
+    p_eval.add_argument("--api-key", help="API key (env: WORKMAXXING_API_KEY).")
+    p_eval.add_argument("--model", help="Model name (env: WORKMAXXING_MODEL).")
     p_eval.add_argument("--cli-command", help="Local CLI command (argv parsed without shell=True).")
     p_eval.add_argument("--compare", help="Compare against a baseline JSON report created with --json-out.")
     p_eval.add_argument("--json-out", help="Write raw JSON report to this path.")
@@ -751,8 +785,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_launch.add_argument("--prompt-file", help="Path to custom prompt file (default: the prompt written by setup).")
     p_launch.add_argument("--prompt", help="Inline custom prompt string (overrides --prompt-file).")
     p_launch.add_argument("--mode", choices=("append", "replace"), default="replace", help="Claude Code prompt mode.")
-    p_launch.add_argument("--profile", default="moralmaxxing", help="Codex config profile name (-p).")
-    p_launch.add_argument("--agent", default="moralmaxxing", help="OpenCode agent name (--agent).")
+    p_launch.add_argument("--profile", default="workmaxxing", help="Codex config profile name (-p).")
+    p_launch.add_argument("--agent", default="workmaxxing", help="OpenCode agent name (--agent).")
     p_launch.add_argument(
         "--exclude-dynamic",
         action="store_true",
@@ -762,7 +796,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_launch.add_argument("--exec", dest="exec_cmd", action="store_true", help="Execute the command instead of printing it.")
     p_launch.set_defaults(func=_cmd_launch)
 
-    p_install = sub.add_parser("install-skills", help="Install portable Moralmaxxing skills/commands for coding CLIs.")
+    p_install = sub.add_parser("install-skills", help="Install portable Workmaxxing skills/commands for coding CLIs.")
     p_install.add_argument("--root", default=".", help="Repository root (default: .)")
     p_install.add_argument("--tools", help=tools_help)
     p_install.add_argument("--scope", choices=("repo", "user"), default="repo")

@@ -22,5 +22,5 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Verify reproducible eval pipeline
         run: |
-          moralmaxxing eval --cases evals/cases.json --responses evals/sample_baseline.jsonl --json-out baseline.json
-          moralmaxxing eval --cases evals/cases.json --responses evals/sample_candidate.jsonl --compare baseline.json
+          workmaxxing eval --cases evals/cases.json --responses evals/sample_baseline.jsonl --json-out baseline.json
+          workmaxxing eval --cases evals/cases.json --responses evals/sample_candidate.jsonl --compare baseline.json

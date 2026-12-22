@@ -34,7 +34,7 @@ def _strip_block_markers(text: str) -> str:
     lines = [
         line
         for line in text.splitlines()
-        if not line.strip().startswith("<!-- moralmaxxing:")
+        if not line.strip().startswith("<!-- workmaxxing:")
     ]
     return "\n".join(lines).strip()
 
@@ -58,8 +58,8 @@ def build_launch_plan(
     prompt_file: Path | None = None,
     prompt_text: str | None = None,
     mode: str = "append",
-    profile: str = "moralmaxxing",
-    agent: str = "moralmaxxing",
+    profile: str = "workmaxxing",
+    agent: str = "workmaxxing",
     exclude_dynamic: bool = False,
     extra_args: Sequence[str] = (),
 ) -> LaunchPlan:
@@ -116,7 +116,7 @@ def build_launch_plan(
     )
     note = (
         "Antigravity (`agy`) CLI was not installed in this environment to verify system-prompt flags; "
-        "use `moralmaxxing apply --tools agy` for workspace/user rule files."
+        "use `workmaxxing apply --tools agy` for workspace/user rule files."
     )
     return LaunchPlan(tool="agy", argv=argv, notes=note, config_snippet=snippet)
 

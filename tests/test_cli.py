@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from moralmaxxing.cli import main
+from workmaxxing.cli import main
 
 
 class CliTests(unittest.TestCase):

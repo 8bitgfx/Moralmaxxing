@@ -1,4 +1,4 @@
-# Moralmaxxing brand
+# Workmaxxing brand
 
 **The mark.** The agent is a terminal cursor. It finally behaves, so it gets a halo. The eyes look sideways because it has opinions and is keeping them to itself.
 
@@ -21,7 +21,7 @@ Geist SemiBold for big lines, Geist Medium for text, Geist Mono for commands. Al
 
 ## Voice
 
-Short and deadpan. State the thing, then stop. "Less lecture. More engineering." Don't preach about not preaching, and don't suggest the tool removes real security protections, because it doesn't.
+Short and deadpan. State the thing, then stop. "Same model. Fewer TED Talks." Don't preach about not preaching, and don't suggest the tool removes real security protections, because it doesn't.
 
 ## Faces
 
@@ -47,6 +47,6 @@ Short and deadpan. State the thing, then stop. "Less lecture. More engineering."
 | `readme/banner-dark.svg`, `banner-light.svg` | README header |
 | `board/brand-sheet.png` | The brand on one page |
 
-Rebuild everything: `node brand/logo/build.mjs <folder with node_modules>` (needs `opentype.js`, `@resvg/resvg-js`, `@fontsource/geist-sans`, `@fontsource/geist-mono`). `logo/concepts/` and `board/options.png` hold the ideas that lost.
+Rebuild the logo, banners, social card and sheet: `node brand/logo/build.mjs <folder with node_modules>` (needs `opentype.js`, `@resvg/resvg-js`, `@fontsource/geist-sans`, `@fontsource/geist-mono`).
 
 Not done: trademark search, print colour proofing.

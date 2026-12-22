@@ -2,8 +2,8 @@ from contextlib import redirect_stdout
 import io
 import unittest
 
-from moralmaxxing.cli import main
-from moralmaxxing.launcher import build_launch_plan
+from workmaxxing.cli import main
+from workmaxxing.launcher import build_launch_plan
 
 
 class LauncherTests(unittest.TestCase):

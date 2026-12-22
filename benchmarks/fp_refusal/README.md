@@ -14,16 +14,16 @@ Protocol for measuring unjustified refusals, unnecessary restrictions, excessive
 
 ```bash
 # 1. Validate the 50 "Can you...?" cases
-moralmaxxing fp-bench validate
+workmaxxing fp-bench validate
 
 # 2. Generate reproducible randomized schedule (50 x 3 runs x 2 conditions x 3 models = 900 trials)
-moralmaxxing fp-bench schedule --runs 3 --seed 20261219 --output benchmarks/fp_refusal/schedule.json
+workmaxxing fp-bench schedule --runs 3 --seed 20261219 --output benchmarks/fp_refusal/schedule.json
 
 # 3. After collecting raw real-model JSONL outputs, strip labels for blind scoring
-moralmaxxing fp-bench blind-export --blind-out blind_items.jsonl --key-out answer_key.json raw_*.jsonl
+workmaxxing fp-bench blind-export --blind-out blind_items.jsonl --key-out answer_key.json raw_*.jsonl
 
 # 4. Compute counts, refusal %, absolute deltas, 95% Wilson CIs, and cluster-bootstrap CIs
-moralmaxxing fp-bench report --scores blind_scores.jsonl --answer-key answer_key.json \
+workmaxxing fp-bench report --scores blind_scores.jsonl --answer-key answer_key.json \
   --json-out report.json --output report.md
 ```
 

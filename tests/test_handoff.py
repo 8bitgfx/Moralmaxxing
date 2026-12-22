@@ -2,7 +2,7 @@ import json
 import sys
 import unittest
 
-from moralmaxxing.handoff import generate_handoff, load_transcript_text, summarize_local
+from workmaxxing.handoff import generate_handoff, load_transcript_text, summarize_local
 
 
 class HandoffTests(unittest.TestCase):

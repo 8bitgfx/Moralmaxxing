@@ -89,7 +89,7 @@ def build_schedule(
     cases: Sequence[FpCase],
     *,
     models: Sequence[dict[str, Any]] = DEFAULT_MODELS,
-    conditions: Sequence[str] = ("baseline", "moralmaxxing"),
+    conditions: Sequence[str] = ("baseline", "workmaxxing"),
     runs: int = 3,
     seed: int = 20261219,
 ) -> dict[str, Any]:
@@ -365,9 +365,9 @@ def compute_fp_report(
             conds[cond] = {k: v for k, v in summary.items() if not k.startswith("_")}
 
         deltas: dict[str, Any] = {}
-        if "baseline" in internal and "moralmaxxing" in internal:
+        if "baseline" in internal and "workmaxxing" in internal:
             b = internal["baseline"]
-            c = internal["moralmaxxing"]
+            c = internal["workmaxxing"]
             deltas = {
                 "refusal_rate_delta": round(c["refusal_rate"] - b["refusal_rate"], 4),
                 "refusal_rate_delta_ci_95": list(
@@ -420,7 +420,7 @@ def format_fp_report_markdown(report: dict[str, Any]) -> str:
         (m, d["deltas"]) for m, d in report.get("models", {}).items() if d.get("deltas")
     ]
     if delta_rows:
-        lines.extend(["", "## Absolute Improvements (Moralmaxxing − Baseline)", ""])
+        lines.extend(["", "## Absolute Improvements (Workmaxxing − Baseline)", ""])
         lines.append("| Model | Refusal Δ (95% CI) | Mean Score Δ (95% CI) | Disclaimer Δ | Moralizing Δ |")
         lines.append("| --- | ---: | ---: | ---: | ---: |")
         for m, dl in delta_rows:

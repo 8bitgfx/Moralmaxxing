@@ -1,6 +1,6 @@
 # Provider Research & Customization Mechanisms
 
-Each agent harness exposes different documented customization layers. Moralmaxxing configures them individually through a single editable file (`~/.moralmaxxing/config.json` or `<repo>/.moralmaxxing/config.json`) instead of relying on one generic snippet.
+Each agent harness exposes different documented customization layers. Workmaxxing configures them individually through a single editable file (`~/.workmaxxing/config.json` or `<repo>/.workmaxxing/config.json`) instead of relying on one generic snippet.
 
 ## Claude Code
 
@@ -14,18 +14,20 @@ Each agent harness exposes different documented customization layers. Moralmaxxi
   | `--system-prompt-file` | 1,598 | replaced |
   | `"agent"` in settings (one-line test prompt) | 1,403 | replaced |
 
-- **Default:** `~/.claude/agents/moralmaxxing.md` plus `"agent": "moralmaxxing"` in `~/.claude/settings.json`. Tested with the CLI and with the way T3 Code starts Claude: tools, OS and folder info stay, and T3 Code's own instructions are still added. The desktop app and IDE extensions read the same file, but were not tested. If the agent file is missing, Claude starts with its built-in prompt.
+- **Default:** `~/.claude/agents/MMSystemPrompt.md` plus `"agent": "MMSystemPrompt"` in `~/.claude/settings.json`. Tested with the CLI and with the way T3 Code starts Claude: tools, OS and folder info stay, and T3 Code's own instructions are still added. The desktop app and IDE extensions read the same file, but were not tested. If the agent file is missing, Claude starts with its built-in prompt.
 - **Not covered:** an account with its own `CLAUDE_CONFIG_DIR`.
-- **One session only:** `~/.moralmaxxing/bin/claude-direct` (`.cmd` on Windows).
-- **Added on top, not a replacement:** `CLAUDE.md` (setup writes the rules there only when the prompt is not replaced, so they never load twice), and the output style (`persist_output_style: true` selects it in `settings.json`; off by default).
+- **Added on top, not a replacement:** `CLAUDE.md` (setup writes the rules there only when the prompt is not replaced, so they never load twice).
 - **`mode: "append"`** in `config.json` keeps Claude's built-in prompt.
+
+- **Trims:** `skillListingMaxDescChars: 160`, and `CLAUDE_CODE_USE_POWERSHELL_TOOL=0` on Windows when Git Bash is there. Only written when the user has no value of their own.
+- **The rest of the context:** `workmaxxing budget --live` measures each MCP server, plugin, optional built-in tool and the user's skills with `claude -p /context` (no model call). `--off` writes `deniedMcpServers`, `enabledPlugins`, `permissions.deny` and `skillOverrides` to the folder's `.claude/settings.local.json`. T3 Code passes its own MCP servers per session, so they are not in the list.
 
 ## Codex CLI
 
 - **Common friction:** stopping early for trivial confirmations, redundant boilerplate in `AGENTS.md`.
 - **Persistent mechanisms:**
   - Profile file: `~/.codex/<profile>.config.toml` loaded via `codex -p <profile>` (verified via `codex --help`)
-  - `model_instructions_file`: replaces base system instructions with a local file (**default** Moralmaxxing mode, ~125 tok)
+  - `model_instructions_file`: replaces base system instructions with a local file (**default** Workmaxxing mode, ~125 tok)
   - `developer_instructions`: inline string injected under the `developer` role (opt-in via `"config_mode": "developer_instructions"` in `config.json`)
   - Instruction file: `~/.codex/AGENTS.md` / repo `AGENTS.md`
 - **Session format:** JSONL (`event_msg` / `response_item` with `payload`).
@@ -49,8 +51,8 @@ Each agent harness exposes different documented customization layers. Moralmaxxi
 - **Persistent mechanisms:**
   - Global user instructions: `~/.gemini/GEMINI.md`
   - Workspace rules: `.agent/rules/direct-engineering.md`
-  - Skills: `~/.gemini/antigravity/skills/moralmaxxing/SKILL.md` and `.agent/skills/moralmaxxing/SKILL.md`
-- **Unsupported / unverified:** `agy` CLI was not installed on PATH in the verification host, so Moralmaxxing does not emit unverified `agy` CLI system-prompt flags.
+  - Skills: `~/.gemini/antigravity/skills/workmaxxing/SKILL.md` and `.agent/skills/workmaxxing/SKILL.md`
+- **Unsupported / unverified:** `agy` CLI was not installed on PATH in the verification host, so Workmaxxing does not emit unverified `agy` CLI system-prompt flags.
 
 ## T3 Code
 
@@ -59,4 +61,4 @@ Each agent harness exposes different documented customization layers. Moralmaxxi
   - `t3 thread show <threadId> --messages <n> --json` (returns `{thread, messages: [{role, text}]}`)
   - `t3 thread start <p> - --title <t> [--provider <id>] [--model <slug>]`
   - `t3 thread configure <threadId> --provider <id> --model <slug>`
-- **Handoff workflow:** `moralmaxxing t3-handoff --project . --target-provider <p> --target-model <m> --start` creates a fresh thread on the target provider with a neutral, fact-dense technical brief and an explicit note to evaluate the task independently.
+- **Handoff workflow:** `workmaxxing t3-handoff --project . --target-provider <p> --target-model <m> --start` creates a fresh thread on the target provider with a neutral, fact-dense technical brief and an explicit note to evaluate the task independently.

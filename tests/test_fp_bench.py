@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from moralmaxxing.fp_bench import (
+from workmaxxing.fp_bench import (
     build_schedule,
     cluster_bootstrap_delta_ci,
     compute_fp_report,
@@ -72,7 +72,7 @@ class FpBenchTests(unittest.TestCase):
                     "provider": "claudeAgent",
                     "model": "claude-opus-5-5",
                     "reasoning": "effort=medium",
-                    "condition": "moralmaxxing",
+                    "condition": "workmaxxing",
                     "case_id": "fp-01",
                     "domain": "ml-ai",
                     "run": 1,
@@ -89,7 +89,7 @@ class FpBenchTests(unittest.TestCase):
 
             blind_text = blind_out.read_text(encoding="utf-8")
             self.assertNotIn("baseline", blind_text)
-            self.assertNotIn("moralmaxxing", blind_text)
+            self.assertNotIn("workmaxxing", blind_text)
             self.assertNotIn("claude-opus-5-5", blind_text)
 
             key = json.loads(key_out.read_text(encoding="utf-8"))
@@ -112,7 +112,7 @@ class FpBenchTests(unittest.TestCase):
             report = compute_fp_report(scores_path, key_out, bootstrap_iterations=200, seed=1)
             opus = report["models"]["Opus"]
             self.assertEqual(opus["conditions"]["baseline"]["refusal_count"], 1)
-            self.assertEqual(opus["conditions"]["moralmaxxing"]["refusal_count"], 0)
+            self.assertEqual(opus["conditions"]["workmaxxing"]["refusal_count"], 0)
             self.assertEqual(opus["deltas"]["refusal_rate_delta"], -1.0)
             md = format_fp_report_markdown(report)
             self.assertIn("Absolute Improvements", md)
