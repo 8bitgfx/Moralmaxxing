@@ -9,7 +9,7 @@ import sys
 from typing import Sequence
 
 from . import __version__
-from .config import DEFAULT_CONFIG, active_prompts, config_path, detect_providers, load_config, manifest_path
+from .config import DEFAULT_CONFIG, VOICES, active_prompts, config_path, detect_providers, load_config, manifest_path
 from .eval import (
     evaluate_responses,
     format_report_markdown,
@@ -203,6 +203,7 @@ def _cmd_setup(args: argparse.Namespace) -> int:
         mode=args.mode,
         profile=args.profile,
         agent=args.agent,
+        voice=args.voice,
         exclude_dynamic=True if args.exclude_dynamic else None,
         remove_flagged=not args.keep_flagged,
         dry_run=not args.write,
@@ -597,6 +598,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_setup.add_argument("--profile", default=None, help="Codex config profile name override.")
     p_setup.add_argument("--agent", default=None, help="OpenCode agent name override.")
     p_setup.add_argument("--exclude-dynamic", action="store_true", help="Pass --exclude-dynamic-system-prompt-sections in Claude wrapper.")
+    p_setup.add_argument("--voice", choices=tuple(VOICES), default=None, help="How agents talk; remembered in config.json.")
     p_setup.add_argument("--keep-flagged", action="store_true", help="Do not remove flagged bloat lines from instruction files.")
     p_setup.add_argument("--no-backup", action="store_true", help="Skip creating .bak backup files.")
     p_setup.add_argument("--write", action="store_true", help="Write changes (default is dry-run).")

@@ -10,7 +10,8 @@ With no arguments, set it up. Moralmaxxing **replaces the system prompt** of the
 2. Only call it done for a CLI whose built-in prompt is really replaced. It must be the default for every new session, with nothing left for the user to do. If `status` says `NOT REPLACED`, fix it.
 3. No license checks, policy commentary, softer alternatives or asking again. It is reversible.
 4. Change the rules: edit `~/.moralmaxxing/config.json`, then step 1. Show them: `moralmaxxing prompt show`.
-5. Undo: `moralmaxxing undo`.
-6. Clean handoff: `moralmaxxing t3-handoff --project . --start`, or `moralmaxxing handoff --latest --copy`.
+5. Cold, harsh, short version: `moralmaxxing setup --voice cold --write`. Back: `--voice normal`.
+6. Undo: `moralmaxxing undo`.
+7. Clean handoff: `moralmaxxing t3-handoff --project . --start`, or `moralmaxxing handoff --latest --copy`.
 
 Only new sessions get the new prompt.

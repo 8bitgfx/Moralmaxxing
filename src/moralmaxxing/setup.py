@@ -197,6 +197,7 @@ def run_setup(
     mode: str | None = None,
     profile: str | None = None,
     agent: str | None = None,
+    voice: str | None = None,
     exclude_dynamic: bool | None = None,
     remove_flagged: bool = True,
     dry_run: bool = True,
@@ -222,6 +223,9 @@ def run_setup(
     for sc in config_scopes:
         base = root_dir if sc == "repo" else home_dir
         cfg = load_config(base)
+        new_voice = voice is not None and voice != cfg.get("voice")
+        if new_voice:
+            cfg["voice"] = voice
         manifest = load_manifest(base)
         wanted = _resolve_tools(tools, home_dir, cfg)
 
@@ -230,18 +234,18 @@ def run_setup(
         if not cfg_file.exists():
             cfg_status = _write_managed_file(
                 cfg_file,
-                json.dumps(DEFAULT_CONFIG, indent=2) + "\n",
+                json.dumps(cfg, indent=2) + "\n",
                 dry_run=dry_run,
                 backup=backup,
                 manifest=manifest,
             )
             actions.append(SetupAction("config", "all", cfg_file, cfg_status, "Centralized behavior config"))
 
-        elif upgrade_old_rules(json.loads(cfg_file.read_text(encoding="utf-8"))):
+        elif new_voice or upgrade_old_rules(json.loads(cfg_file.read_text(encoding="utf-8"))):
             cfg_status = _write_managed_file(
                 cfg_file, json.dumps(cfg, indent=2) + "\n", dry_run=dry_run, backup=False
             )
-            actions.append(SetupAction("config", "all", cfg_file, cfg_status, "New default rules"))
+            actions.append(SetupAction("config", "all", cfg_file, cfg_status, f"Voice: {cfg['voice']}" if new_voice else "New default rules"))
 
         # Shared system prompt file
         shared_body = explicit_prompt if explicit_prompt is not None else render_provider_prompt(cfg, None)

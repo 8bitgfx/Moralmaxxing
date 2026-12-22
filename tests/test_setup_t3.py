@@ -184,6 +184,23 @@ class SetupAndT3Tests(unittest.TestCase):
             self.assertTrue(active_prompts(home)["claude"])
             self.assertEqual(claude_md.read_text(encoding="utf-8"), "- Mine.\n")
 
+    def test_cold_voice_is_remembered_and_can_be_switched_back(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            prompt = home / ".claude" / "agents" / "moralmaxxing.md"
+
+            def setup(**kw) -> str:
+                run_setup(home, tools=("claude",), home=home, dry_run=False, **kw)
+                return prompt.read_text(encoding="utf-8")
+
+            normal = setup()
+            cold = setup(voice="cold")
+            self.assertIn("You are cold", cold)
+            self.assertNotIn(DEFAULT_CONFIG["base_principles"][0], cold)
+            self.assertIn(DEFAULT_CONFIG["base_principles"][1], cold)
+            self.assertEqual(setup(), cold)
+            self.assertEqual(setup(voice="normal"), normal)
+
     def test_undo_keeps_an_agent_the_user_picked_after_setup(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp).resolve()

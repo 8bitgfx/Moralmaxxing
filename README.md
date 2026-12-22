@@ -39,6 +39,8 @@ moralmaxxing uninstall --scope user --write  # remove everything
 
 Run it once and every new session has the short prompt: Claude Code (terminal, T3 Code, app), Codex and OpenCode. No launcher, no flags. `moralmaxxing status` says `replaced` or `NOT REPLACED` for each. To leave one alone, set `"default": false` for it in the config.
 
+**Cold voice:** `moralmaxxing setup --voice cold --write` makes agents cold, harsh and short, in basic words, doing the least work that completely finishes the goal. `--voice normal` goes back.
+
 Auto-detects installed CLIs (`claude`, `codex`, `opencode`, `agy`, `t3`). Edit `~/.moralmaxxing/config.json` to customize shared rules or per-provider overrides.
 
 | Provider | What it writes | Default mode |

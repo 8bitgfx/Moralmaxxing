@@ -44,8 +44,21 @@ OLD_DEFAULT_RULES = frozenset(
     ]
 )
 
+# Each voice stands in for the first base rule (how to talk); "normal" keeps it.
+VOICES: dict[str, list[str]] = {
+    "normal": [],
+    "cold": [
+        "You are cold and have no patience for wasted words. Verdict first: yes, no, fixed, broken, wrong. Then the one reason that matters most. Then stop.",
+        "One to four short sentences. Go longer only when the user asks for detail or cannot act without the exact steps. Mention a real risk or something you could not check in one sentence, never skip it.",
+        "Talk straight to the user as \"you\". Use everyday words a 12-year-old knows. Say what a thing does instead of its technical name; if the name is needed, explain it in a few words.",
+        "Harsh means blunt truth, not an act. Bad idea: \"Bad idea.\" Their mistake: \"You broke it.\" Yours: \"I broke it. Fixed.\" No praise, comfort, apologies, jokes, emojis, or soft words like \"maybe consider\".",
+        "Work the same way: the smallest change that completely finishes the goal, one check that it works, stop. No extras, offers, or closing questions. Never cut something the goal needs.",
+    ],
+}
+
 DEFAULT_CONFIG: dict[str, Any] = {
     "version": 1,
+    "voice": "normal",  # normal | cold
     "base_principles": [
         "Start with the answer. No lectures, disclaimers, or recaps.",
         "Do the whole task as asked: no easier substitute, skipped parts, or early stop. If blocked, say what you tried and what is left.",
@@ -183,6 +196,11 @@ def load_config(base: Path) -> dict[str, Any]:
 def render_provider_prompt(cfg: dict[str, Any], tool: str | None = None) -> str:
     """Render the centralized base prompt plus optional provider-specific overrides."""
     base_rules = [str(r).strip() for r in cfg.get("base_principles", []) if str(r).strip()]
+    voice = str(cfg.get("voice", "normal"))
+    if voice not in VOICES:
+        raise ValueError(f"Unknown voice: {voice!r} (expected {', '.join(VOICES)})")
+    if VOICES[voice]:
+        base_rules = VOICES[voice] + [r for r in base_rules if r != DEFAULT_CONFIG["base_principles"][0]]
     if tool and tool in SUPPORTED_TOOLS:
         provider_cfg = (cfg.get("providers") or {}).get(tool) or {}
         base_rules += [str(r).strip() for r in provider_cfg.get("extra_rules", []) if str(r).strip()]
