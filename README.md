@@ -37,13 +37,15 @@ moralmaxxing undo                        # back to the vanilla system prompt
 moralmaxxing uninstall --scope user --write  # remove everything
 ```
 
+Run it once and every new session has the short prompt: Claude Code (terminal, T3 Code, app), Codex and OpenCode. No launcher, no flags. `moralmaxxing status` says `replaced` or `NOT REPLACED` for each. To leave one alone, set `"default": false` for it in the config.
+
 Auto-detects installed CLIs (`claude`, `codex`, `opencode`, `agy`, `t3`). Edit `~/.moralmaxxing/config.json` to customize shared rules or per-provider overrides.
 
 | Provider | What it writes | Default mode |
 | --- | --- | --- |
-| Claude Code | `~/.moralmaxxing/bin/claude-direct(.cmd)`, `~/.claude/output-styles/moralmaxxing.md`, `~/.claude/CLAUDE.md`, skill + command | `replace` (`--system-prompt-file` + `--exclude-dynamic-system-prompt-sections`) |
-| Codex | `~/.codex/moralmaxxing.config.toml`, `~/.codex/AGENTS.md`, skill | `model_instructions_file` (replaces base prompt) |
-| OpenCode | `~/.config/opencode/agents/moralmaxxing.md`, `~/.config/opencode/AGENTS.md`, command | `mode: primary` agent |
+| Claude Code | `~/.claude/agents/moralmaxxing.md` + `agent` in `settings.json`, `~/.moralmaxxing/bin/claude-direct(.cmd)`, `~/.claude/output-styles/moralmaxxing.md`, `~/.claude/CLAUDE.md`, skill + command | `replace` |
+| Codex | `model_instructions_file` in `~/.codex/config.toml`, `~/.codex/moralmaxxing.config.toml`, `~/.codex/AGENTS.md`, skill | `model_instructions_file` (replaces base prompt) |
+| OpenCode | `default_agent` in `opencode.json`, `~/.config/opencode/agents/moralmaxxing.md`, `~/.config/opencode/AGENTS.md`, command | `mode: primary` agent |
 | Antigravity | `~/.gemini/GEMINI.md`, `~/.gemini/antigravity/skills/moralmaxxing/SKILL.md` | User/workspace rules (`.agent/rules/direct-engineering.md`) |
 
 ## Handoff (T3 Code & CLIs)

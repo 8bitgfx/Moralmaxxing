@@ -5,15 +5,20 @@ Each agent harness exposes different documented customization layers. Moralmaxxi
 ## Claude Code
 
 - **Common friction:** verbose trailing summaries, unsolicited caveats on ordinary engineering/reverse-engineering tasks, oversized `CLAUDE.md` context.
-- **Persistent mechanisms (survive restarts & T3 Code):**
-  - Custom output style: `~/.claude/output-styles/<name>.md` with `keep-coding-instructions: true`
-  - Selected via `"outputStyle": "<name>"` in `~/.claude/settings.json` (user scope) or `.claude/settings.local.json` (repo scope)
-  - Instruction file: `~/.claude/CLAUDE.md` / repo `CLAUDE.md`
-- **Per-session CLI flags (verified via `claude --help`):**
-  - `--append-system-prompt` / `--append-system-prompt-file`
-  - `--system-prompt` / `--system-prompt-file`
-  - `--exclude-dynamic-system-prompt-sections`
-- **Default Moralmaxxing mode:** `mode: "replace"` (`--system-prompt-file` + `--exclude-dynamic-system-prompt-sections`, ~123 tok) and `output-styles/moralmaxxing.md` with `keep-coding-instructions: false`. Set `persist_output_style: true` in `config.json` to persist `outputStyle` inside `settings.json`, or switch `mode: "append"` to keep Claude's default prompt.
+- **What replaces the built-in prompt:** the `agent` setting, which runs the main session with that agent's own prompt, or `--system-prompt-file` for one session. Measured on Claude Code 2.1.354 with no tools or MCP servers, whole request:
+
+  | Start | Tokens | Built-in prompt |
+  | --- | --- | --- |
+  | plain `claude` | 4,205 | kept |
+  | output style, `keep-coding-instructions: false` | 4,470 | kept, style added |
+  | `--system-prompt-file` | 1,598 | replaced |
+  | `"agent"` in settings (one-line test prompt) | 1,403 | replaced |
+
+- **Default:** `~/.claude/agents/moralmaxxing.md` plus `"agent": "moralmaxxing"` in `~/.claude/settings.json`. Tested with the CLI and with the way T3 Code starts Claude: tools, OS and folder info stay, and T3 Code's own instructions are still added. The desktop app and IDE extensions read the same file, but were not tested. If the agent file is missing, Claude starts with its built-in prompt.
+- **Not covered:** an account with its own `CLAUDE_CONFIG_DIR`.
+- **One session only:** `~/.moralmaxxing/bin/claude-direct` (`.cmd` on Windows).
+- **Added on top, not a replacement:** `~/.claude/CLAUDE.md`, and the output style (`persist_output_style: true` selects it in `settings.json`; off by default).
+- **`mode: "append"`** in `config.json` keeps Claude's built-in prompt.
 
 ## Codex CLI
 
@@ -25,6 +30,8 @@ Each agent harness exposes different documented customization layers. Moralmaxxi
   - Instruction file: `~/.codex/AGENTS.md` / repo `AGENTS.md`
 - **Session format:** JSONL (`event_msg` / `response_item` with `payload`).
 
+- **Default:** a top-level `model_instructions_file` in `~/.codex/config.toml` (tested on 0.172.0: a one-line question went from 24,945 to 19,558 tokens). The profile above is for one session.
+
 ## OpenCode
 
 - **Common friction:** filler narration, overly broad changes, mismatched instruction file path.
@@ -33,6 +40,8 @@ Each agent harness exposes different documented customization layers. Moralmaxxi
   - Persistent global/project instructions: `~/.config/opencode/AGENTS.md` and `.opencode/AGENTS.md`
   - Launched via `opencode --agent <name>` (verified via `opencode --help`)
 - **Session format:** JSON export (`messages` with `info.role` and `parts`).
+
+- **Default:** `default_agent` in `~/.config/opencode/opencode.json` (tested on 2.6.6). With an `opencode.jsonc`, setup prints the line to add instead of rewriting the file.
 
 ## Antigravity (`agy`)
 

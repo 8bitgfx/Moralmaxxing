@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from moralmaxxing.cli import main
-from moralmaxxing.config import config_path, manifest_path
+from moralmaxxing.config import DEFAULT_CONFIG, OLD_DEFAULT_PRINCIPLES, active_prompts, config_path, manifest_path
 from moralmaxxing.handoff import find_latest_transcript, summarize_local
 from moralmaxxing.setup import _claude_wrapper_content, run_setup, undo_setup, uninstall_setup
 from moralmaxxing.t3 import pick_latest_thread_id, thread_payload_to_transcript
@@ -135,6 +135,61 @@ class SetupAndT3Tests(unittest.TestCase):
             uninstall_setup(root, home=home, dry_run=False)
             self.assertNotIn("moralmaxxing", claude_md.read_text(encoding="utf-8"))
             self.assertFalse(style.exists())
+
+    def test_setup_is_the_default_everywhere_and_undo_puts_back_the_exact_settings(self) -> None:
+        tools = ("claude", "codex", "opencode")
+        codex_plain = 'model = "x"\n\n[mcp_servers.a]\nmodel_instructions_file = "not-top-level"\n'
+        for revert in (undo_setup, uninstall_setup):
+            for claude, codex, opencode in (
+                ({"theme": "dark"}, codex_plain, {"providers": {}}),
+                ({"agent": "mine"}, 'model_instructions_file = "mine.md"\n' + codex_plain, {"default_agent": "mine"}),
+            ):
+                with self.subTest(f"{revert.__name__} {claude}"), tempfile.TemporaryDirectory() as tmp:
+                    home = Path(tmp).resolve()
+                    files = {
+                        home / ".claude" / "settings.json": json.dumps(claude, indent=2) + "\n",
+                        home / ".codex" / "config.toml": codex,
+                        home / ".config" / "opencode" / "opencode.json": json.dumps(opencode, indent=2) + "\n",
+                    }
+                    for path, text in files.items():
+                        path.parent.mkdir(parents=True)
+                        path.write_text(text, encoding="utf-8")
+
+                    self.assertFalse(any(active_prompts(home).values()))
+                    for _ in range(2):
+                        run_setup(home, tools=tools, home=home, dry_run=False)
+                    state = active_prompts(home)
+                    self.assertEqual({t: state[t] for t in tools}, dict.fromkeys(tools, True))
+
+                    revert(home, home=home, dry_run=False)
+                    self.assertFalse(any(active_prompts(home).values()))
+                    for path, text in files.items():
+                        self.assertEqual(path.read_text(encoding="utf-8"), text)
+                    self.assertFalse((home / ".claude" / "agents" / "moralmaxxing.md").exists())
+
+    def test_undo_keeps_an_agent_the_user_picked_after_setup(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            run_setup(home, tools=("claude",), home=home, dry_run=False)
+            settings = home / ".claude" / "settings.json"
+            settings.write_text(json.dumps({"agent": "mine"}), encoding="utf-8")
+            uninstall_setup(home, home=home, dry_run=False)
+            self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), {"agent": "mine"})
+
+    def test_untouched_old_rules_are_upgraded_and_custom_ones_kept(self) -> None:
+        for rules, expected in (
+            (OLD_DEFAULT_PRINCIPLES, DEFAULT_CONFIG["base_principles"]),
+            (["Mine."], ["Mine."]),
+        ):
+            with self.subTest(rules[0]), tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                cfg = config_path(home)
+                cfg.parent.mkdir()
+                cfg.write_text(json.dumps({"base_principles": rules}), encoding="utf-8")
+                run_setup(home, tools=("claude",), home=home, dry_run=False)
+                self.assertEqual(json.loads(cfg.read_text(encoding="utf-8"))["base_principles"], expected)
+                prompt = (home / ".moralmaxxing" / "prompts" / "claude.md").read_text(encoding="utf-8")
+                self.assertIn(expected[0], prompt)
 
     def test_windows_wrapper_is_a_batch_file(self) -> None:
         text = _claude_wrapper_content(Path("prompts") / "claude.md", mode="replace", exclude_dynamic=False, windows=True)

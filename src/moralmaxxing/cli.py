@@ -9,7 +9,7 @@ import sys
 from typing import Sequence
 
 from . import __version__
-from .config import DEFAULT_CONFIG, config_path, detect_providers, load_config, manifest_path
+from .config import DEFAULT_CONFIG, active_prompts, config_path, detect_providers, load_config, manifest_path
 from .eval import (
     evaluate_responses,
     format_report_markdown,
@@ -183,6 +183,14 @@ def _cmd_handoff(args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_active_prompts() -> None:
+    state = active_prompts(Path.home().resolve())
+    print("\nSystem prompt of a new session:")
+    for tool, replaced in state.items():
+        where = " (CLI, T3 Code, app)" if tool == "claude" else ""
+        print(f"  [{'replaced' if replaced else 'NOT REPLACED'}] {tool}{where}")
+
+
 def _cmd_setup(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
     prompt_file = Path(args.prompt_file) if args.prompt_file else None
@@ -205,6 +213,8 @@ def _cmd_setup(args: argparse.Namespace) -> int:
         print(f"[{act.status}] {act.kind}/{act.tool}: {act.path}{extra}")
     if not args.write:
         print("\nDry run only. Re-run with --write to write prompt files, CLI configs, rules, and skills.")
+    elif args.scope != "repo":
+        _print_active_prompts()
     return 0
 
 
@@ -254,6 +264,8 @@ def _cmd_status(args: argparse.Namespace) -> int:
     print(f"\nScope ({args.scope}):")
     print(f"  config:   {c_path} ({'present' if c_path.is_file() else 'missing (using defaults)'})")
     print(f"  manifest: {m_path} ({'present' if m_path.is_file() else 'not installed'})")
+    if args.scope == "user":
+        _print_active_prompts()
     return 0
 
 
@@ -287,6 +299,7 @@ def _cmd_prompt(args: argparse.Namespace) -> int:
         found_any = False
         candidates = [
             ("managed system prompt", prompt_path),
+            ("claude system prompt", base / ".moralmaxxing" / "prompts" / "claude.md"),
             ("codex profile", (root / ".codex" if args.scope == "repo" else Path.home().resolve() / ".codex") / f"{args.profile}.config.toml"),
             ("opencode agent", (root / ".opencode" if args.scope == "repo" else Path.home().resolve() / ".config" / "opencode") / "agents" / f"{args.agent}.md"),
         ]
@@ -489,6 +502,9 @@ def _cmd_fp_bench(args: argparse.Namespace) -> int:
 
 def _cmd_launch(args: argparse.Namespace) -> int:
     prompt_file = Path(args.prompt_file) if args.prompt_file else None
+    managed = Path.home() / ".moralmaxxing" / "prompts" / f"{args.tool}.md"
+    if prompt_file is None and managed.is_file():
+        prompt_file = managed
     extra = list(args.extra_args)
     if extra and extra[0] == "--":
         extra = extra[1:]
@@ -730,9 +746,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Build or run a documented CLI invocation with custom system-prompt/profile flags.",
     )
     p_launch.add_argument("tool", choices=SUPPORTED_LAUNCH_TOOLS, help="Target CLI tool.")
-    p_launch.add_argument("--prompt-file", help="Path to custom prompt file (default: templates/direct-engineering.md).")
+    p_launch.add_argument("--prompt-file", help="Path to custom prompt file (default: the prompt written by setup).")
     p_launch.add_argument("--prompt", help="Inline custom prompt string (overrides --prompt-file).")
-    p_launch.add_argument("--mode", choices=("append", "replace"), default="append", help="Claude Code prompt mode.")
+    p_launch.add_argument("--mode", choices=("append", "replace"), default="replace", help="Claude Code prompt mode.")
     p_launch.add_argument("--profile", default="moralmaxxing", help="Codex config profile name (-p).")
     p_launch.add_argument("--agent", default="moralmaxxing", help="OpenCode agent name (--agent).")
     p_launch.add_argument(

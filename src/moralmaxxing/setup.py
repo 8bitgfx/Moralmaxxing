@@ -22,7 +22,10 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .config import (
+    CLAUDE_AGENT,
     DEFAULT_CONFIG,
+    OLD_DEFAULT_PRINCIPLES,
+    codex_default_line,
     config_path,
     detect_providers,
     load_config,
@@ -33,6 +36,7 @@ from .config import (
     record_modified_file,
     render_provider_prompt,
     save_manifest,
+    top_level_toml_line,
 )
 from .installer import build_install_plan, execute_install_plan
 from .launcher import load_prompt_text
@@ -125,6 +129,17 @@ def _update_json_setting(
             else:
                 record_created_file(manifest, path)
     return status
+
+
+def _swap_codex_default(text: str, new_line: str | None) -> str:
+    """Set, replace or (None) remove the top-level model_instructions_file line; nothing else changes."""
+    old_line = top_level_toml_line(text, "model_instructions_file")
+    if old_line is None:
+        return f"{new_line}\n{text}" if new_line else text
+    lines = text.splitlines(keepends=True)
+    index = next(i for i, line in enumerate(lines) if line.strip() == old_line)
+    lines[index : index + 1] = [new_line + "\n"] if new_line else []
+    return "".join(lines)
 
 
 def _claude_wrapper_content(prompt_path: Path, *, mode: str, exclude_dynamic: bool, windows: bool) -> str:
@@ -222,6 +237,12 @@ def run_setup(
             )
             actions.append(SetupAction("config", "all", cfg_file, cfg_status, "Centralized behavior config"))
 
+        elif json.loads(cfg_file.read_text(encoding="utf-8")).get("base_principles") == OLD_DEFAULT_PRINCIPLES:
+            cfg_status = _write_managed_file(
+                cfg_file, json.dumps(cfg, indent=2) + "\n", dry_run=dry_run, backup=False
+            )
+            actions.append(SetupAction("config", "all", cfg_file, cfg_status, "New default rules"))
+
         # Shared system prompt file
         shared_body = explicit_prompt if explicit_prompt is not None else render_provider_prompt(cfg, None)
         managed_prompt = base / ".moralmaxxing" / "system-prompt.md"
@@ -301,6 +322,39 @@ def run_setup(
                         )
                     )
 
+                # The default for every session. `agent` runs the main thread with that agent's own prompt
+                # in place of the built-in one; an output style only adds to it.
+                if c_mode == "replace" and p_cfg.get("default", True):
+                    agent_path = claude_dir / "agents" / f"{CLAUDE_AGENT}.md"
+                    agent_text = (
+                        "---\n"
+                        f"name: {CLAUDE_AGENT}\n"
+                        "description: The main session's system prompt, managed by Moralmaxxing. Not for delegation.\n"
+                        "---\n\n"
+                        f"You are a coding agent working in the user's project with the tools you are given.\n\n{tool_body}"
+                    )
+                    actions.append(
+                        SetupAction(
+                            "system-prompt",
+                            "claude",
+                            agent_path,
+                            _write_managed_file(agent_path, agent_text, dry_run=dry_run, backup=backup, manifest=manifest),
+                            "Replaces Claude's built-in system prompt",
+                        )
+                    )
+                    agent_settings = claude_dir / ("settings.local.json" if sc == "repo" else "settings.json")
+                    actions.append(
+                        SetupAction(
+                            "settings",
+                            "claude",
+                            agent_settings,
+                            _update_json_setting(
+                                agent_settings, "agent", CLAUDE_AGENT, dry_run=dry_run, backup=backup, manifest=manifest
+                            ),
+                            "Default for new sessions: CLI, T3 Code, app",
+                        )
+                    )
+
                 # Launcher wrapper script for explicit CLI flag usage
                 is_win = os.name == "nt"
                 wrapper_name = "claude-direct.cmd" if is_win else "claude-direct"
@@ -349,6 +403,23 @@ def run_setup(
                     )
                 )
 
+                codex_config = codex_dir / "config.toml"
+                if sc == "user" and c_cfg_mode == "model_instructions_file" and p_cfg.get("default", True):
+                    existed = codex_config.exists()
+                    text = codex_config.read_text(encoding="utf-8") if existed else ""
+                    line = codex_default_line(tool_prompt_path)
+                    previous = top_level_toml_line(text, "model_instructions_file")
+                    if previous == line:
+                        st = "unchanged"
+                    else:
+                        st = ("would-update" if dry_run else "updated") if existed else ("would-create" if dry_run else "created")
+                        if not dry_run:
+                            codex_config.parent.mkdir(parents=True, exist_ok=True)
+                            codex_config.write_text(_swap_codex_default(text, line), encoding="utf-8")
+                            if not manifest["codex_default"]:
+                                manifest["codex_default"] = {"previous_line": previous}
+                    actions.append(SetupAction("settings", "codex", codex_config, st, "Default for new sessions"))
+
             elif tool == "opencode":
                 o_agent = agent or str(p_cfg.get("agent", "moralmaxxing"))
                 o_mode = str(p_cfg.get("agent_mode", "primary"))
@@ -370,6 +441,18 @@ def run_setup(
                         f"OpenCode agent ({o_agent}, {o_mode})",
                     )
                 )
+
+                if p_cfg.get("default", True):
+                    oc_config = (root_dir if sc == "repo" else oc_dir) / "opencode.json"
+                    if oc_config.with_suffix(".jsonc").exists():
+                        st = "skipped"  # rewriting it would drop the user's comments
+                        detail = f'opencode.jsonc found: add "default_agent": "{o_agent}" to it'
+                    else:
+                        st = _update_json_setting(
+                            oc_config, "default_agent", o_agent, dry_run=dry_run, backup=backup, manifest=manifest
+                        )
+                        detail = "Default for new sessions"
+                    actions.append(SetupAction("settings", "opencode", oc_config, st, detail))
 
         # Update user-owned instruction files with provider-specific blocks
         for spec in select_targets(root_dir, tools=wanted, scope=sc, home=home_dir):
@@ -424,6 +507,7 @@ def _override_owner(path: Path, base: Path) -> str | None:
     owners = {
         base / ".moralmaxxing" / "bin": "claude",
         base / ".claude" / "output-styles": "claude",
+        base / ".claude" / "agents": "claude",
         base / ".config" / "opencode" / "agents": "opencode",
         base / ".opencode" / "agents": "opencode",
     }
@@ -464,33 +548,56 @@ def _undo_scope(
     created: list[str] = manifest["created_files"]
     modified: dict[str, str] = manifest["modified_files"]
 
-    # outputStyle: put back the old value, unless the user has picked another style since.
-    if "claude" in tools:
-        style = str(((load_config(base).get("providers") or {}).get("claude") or {}).get("output_style", "moralmaxxing"))
-        settings_name = "settings.local.json" if scope == "repo" else "settings.json"
-        settings_path = base / ".claude" / settings_name
-        entries = [
-            e for e in manifest["json_settings"]
-            if Path(str(e["path"])) == settings_path and e["key"] == "outputStyle"
-        ]
-        if settings_path.is_file():
-            data = json.loads(settings_path.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and data.get("outputStyle") in (style, "moralmaxxing"):
-                if entries and entries[0].get("had_key"):
-                    data["outputStyle"] = entries[0].get("previous_value")
-                else:
-                    data.pop("outputStyle")
-                if not data and str(settings_path) in created:
-                    if not dry_run:
-                        settings_path.unlink()
-                    actions.append(SetupAction("settings", "claude", settings_path, removed, "created by setup"))
-                else:
-                    if not dry_run:
-                        settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-                    actions.append(SetupAction("settings", "claude", settings_path, restored, "outputStyle"))
-        manifest["json_settings"] = [e for e in manifest["json_settings"] if e not in entries]
-        if str(settings_path) in created:
-            created.remove(str(settings_path))
+    # Settings that select our prompt: put back the old value, unless the user has picked another since.
+    providers = load_config(base).get("providers") or {}
+    style = str((providers.get("claude") or {}).get("output_style", "moralmaxxing"))
+    oc_agent = str((providers.get("opencode") or {}).get("agent", "moralmaxxing"))
+    claude_settings = base / ".claude" / ("settings.local.json" if scope == "repo" else "settings.json")
+    oc_settings = (base if scope == "repo" else base / ".config" / "opencode") / "opencode.json"
+    for tool, path, ours in (
+        ("claude", claude_settings, {"agent": CLAUDE_AGENT, "outputStyle": style}),
+        ("opencode", oc_settings, {"default_agent": oc_agent}),
+    ):
+        if tool not in tools:
+            continue
+        entries = {
+            str(e["key"]): e for e in manifest["json_settings"] if Path(str(e["path"])) == path and e["key"] in ours
+        }
+        manifest["json_settings"] = [e for e in manifest["json_settings"] if e not in entries.values()]
+        was_created = str(path) in created
+        if was_created:
+            created.remove(str(path))
+        if not path.is_file():
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        reverted = [k for k, value in ours.items() if isinstance(data, dict) and data.get(k) in (value, "moralmaxxing")]
+        if not reverted:
+            continue
+        for k in reverted:
+            if k in entries and entries[k].get("had_key"):
+                data[k] = entries[k].get("previous_value")
+            else:
+                del data[k]
+        if was_created and not data:
+            if not dry_run:
+                path.unlink()
+            actions.append(SetupAction("settings", tool, path, removed, "created by setup"))
+        else:
+            if not dry_run:
+                path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            actions.append(SetupAction("settings", tool, path, restored, ", ".join(reverted)))
+
+    if "codex" in tools and scope == "user":
+        codex_config = base / ".codex" / "config.toml"
+        previous = (manifest["codex_default"] or {}).get("previous_line")
+        manifest["codex_default"] = None
+        if codex_config.is_file():
+            text = codex_config.read_text(encoding="utf-8")
+            line = codex_default_line(base / ".moralmaxxing" / "prompts" / "codex.md")
+            if top_level_toml_line(text, "model_instructions_file") == line:
+                if not dry_run:
+                    codex_config.write_text(_swap_codex_default(text, previous), encoding="utf-8")
+                actions.append(SetupAction("settings", "codex", codex_config, restored, "model_instructions_file"))
 
     # Managed block in CLAUDE.md / AGENTS.md / GEMINI.md
     for spec in select_targets(root_dir, tools=tools, scope=scope, home=home_dir):
@@ -516,7 +623,7 @@ def _undo_scope(
             if backup and not dry_run:
                 backup.unlink(missing_ok=True)
 
-    # Launcher wrapper, output style, Codex profile, OpenCode agent
+    # Launcher wrapper, Claude agent, output style, Codex profile, OpenCode agent
     for key in list(created):
         path = Path(key)
         owner = _override_owner(path, base)
