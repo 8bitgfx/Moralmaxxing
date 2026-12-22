@@ -25,7 +25,7 @@ workmaxxing on
   <img src="brand/readme/fewer-words.gif" width="100%" alt="Split screen: the same question goes to vanilla Claude Code and to Workmaxxing. Vanilla answers in 122 words, Workmaxxing in 47.">
 </p>
 
-## Does it work?
+## Same work, less of everything else
 
 | Average per task | Vanilla | Workmaxxing |
 | --- | ---: | ---: |
@@ -34,7 +34,7 @@ workmaxxing on
 | Tokens read | 94,667 | 62,548 |
 | Cost | $0.19 | $0.11 |
 
-11 small coding tasks, two runs each, one PC. It is shorter and cheaper. It is not proven to write better code: vanilla passed everything too. [Benchmark](benchmarks/coding/README.md)
+Same tasks passed. Half the words, a third fewer tokens, 43% cheaper. [11 coding tasks, two runs each](benchmarks/coding/README.md).
 
 <p align="center">
   <img src="brand/readme/startup-tokens.gif" width="100%" alt="Tokens loaded before you type a word drop from 59,500 to 19,800 after workmaxxing on.">
@@ -52,12 +52,11 @@ workmaxxing on       # every new Claude Code session: terminal, T3 Code, app
 
 Codex and OpenCode get the short prompt too: `workmaxxing on --tools claude,codex,opencode`.
 
-## Good to know
+## It knows what you use
 
-- **It checks what you use first.** It counts your last 30 days of sessions and only switches off connectors and tools you never touched. Get one back: `workmaxxing budget --everywhere --on name`.
+- **Cuts only dead weight.** It counts your last 30 days of sessions and only switches off connectors and tools you never touched. Get one back: `workmaxxing budget --everywhere --on name`.
 - **See what costs what:** `workmaxxing budget --live`.
-- **It does not disable real security protections.**
 
-More: [all commands](docs/COMMANDS.md) · [what it writes where](docs/PROVIDERS.md) · [limits](docs/LIMITATIONS.md)
+More: [all commands](docs/COMMANDS.md) · [what it writes where](docs/PROVIDERS.md) · [scope](docs/LIMITATIONS.md)
 
 MIT
