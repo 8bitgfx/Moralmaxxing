@@ -194,7 +194,7 @@ class SetupAndT3Tests(unittest.TestCase):
             with patch("workmaxxing.setup.IS_WINDOWS", True), patch("workmaxxing.setup.shutil.which", return_value="bash"):
                 original = {"env": {"MINE": "1"}}
                 data = on(original)
-                self.assertEqual(data["skillListingMaxDescChars"], 160)
+                self.assertEqual(data["skillListingMaxDescChars"], 100)
                 self.assertEqual(data["env"], {"MINE": "1", shell: "0"})
                 self.assertEqual(off(), original)
                 self.assertNotIn("env", (on({}), off())[1])
@@ -202,6 +202,21 @@ class SetupAndT3Tests(unittest.TestCase):
                 theirs = {"env": {shell: "1"}, "skillListingMaxDescChars": 160}
                 self.assertEqual({k: v for k, v in on(theirs).items() if k != "agent"}, theirs)
                 self.assertEqual(off(), theirs)
+
+    def test_a_trim_from_an_earlier_version_is_upgraded_and_still_undone(self) -> None:
+        for again in (True, False):
+            with tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp).resolve()
+                settings = home / ".claude" / "settings.json"
+                settings.parent.mkdir()
+                settings.write_text("{}", encoding="utf-8")
+                with patch.dict("workmaxxing.setup.CLAUDE_TRIMS", {"skillListingMaxDescChars": 160}):
+                    run_setup(home, tools=("claude",), home=home, dry_run=False)
+                if again:
+                    run_setup(home, tools=("claude",), home=home, dry_run=False)
+                    self.assertEqual(json.loads(settings.read_text(encoding="utf-8"))["skillListingMaxDescChars"], 100)
+                undo_setup(home, home=home)
+                self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), {})
 
     def test_on_off_and_status(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

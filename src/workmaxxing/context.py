@@ -129,11 +129,14 @@ def enabled_plugins(home: Path) -> list[str]:
     return [name for name, on in (data.get("enabledPlugins") or {}).items() if on]
 
 
+def transcripts(home: Path) -> Path:
+    folder = (home / ".claude" / "projects").resolve()
+    return Path("\\\\?\\" + str(folder)) if os.name == "nt" else folder  # paths in it can pass 260 characters
+
+
 def count_uses(home: Path) -> dict[str, tuple[int, str]]:
     """Uses and last date per MCP server, built-in tool and plugin, from the local transcripts."""
-    folder = home / ".claude" / "projects"
-    if os.name == "nt":
-        folder = Path("\\\\?\\" + str(folder))  # transcript paths can pass 260 characters
+    folder = transcripts(home)
     uses: dict[str, tuple[int, str]] = {}
     for path in folder.rglob("*.jsonl"):
         try:

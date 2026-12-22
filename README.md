@@ -6,60 +6,58 @@
 
 <p align="center">
   <strong>Same model. Fewer TED Talks.</strong><br>
-  Swaps your coding agent's long system prompt for a short one.
+  One command makes Claude Code answer shorter, start lighter and cost less.
 </p>
 
+```bash
+workmaxxing on
+```
+
+| It changes | From | To |
+| --- | --- | --- |
+| **How it talks** | Lectures, "you're right", license checks | The answer, then it stops |
+| **What it loads** | Every connector, tool and skill, every session | What you use. The rest on demand |
+| **What it reads** | Whole logs and files | Only the lines it needs |
+
+`workmaxxing off` undoes it.
+
 <p align="center">
-  <img src="brand/readme/fewer-words.gif" width="100%" alt="Split screen: the same question goes to vanilla Claude Code and to Workmaxxing. The Workmaxxing answer is much shorter.">
+  <img src="brand/readme/fewer-words.gif" width="100%" alt="Split screen: the same question goes to vanilla Claude Code and to Workmaxxing. Vanilla answers in 122 words, Workmaxxing in 47.">
+</p>
+
+## Does it work?
+
+| Average per task | Vanilla | Workmaxxing |
+| --- | ---: | ---: |
+| Tasks passed | 22/22 | 22/22 |
+| Words in the answer | 125 | 57 |
+| Tokens read | 94,667 | 62,548 |
+| Cost | $0.19 | $0.11 |
+
+11 small coding tasks, two runs each, one PC. It is shorter and cheaper. It is not proven to write better code: vanilla passed everything too. [Benchmark](benchmarks/coding/README.md)
+
+<p align="center">
+  <img src="brand/readme/startup-tokens.gif" width="100%" alt="Tokens loaded before you type a word drop from 59,500 to 19,800 after workmaxxing on.">
 </p>
 
 ## Install
 
-Python 3.10+. No dependencies.
+Python 3.10+, nothing else.
 
 ```bash
 git clone https://github.com/8bitgfx/Workmaxxing.git && cd Workmaxxing
 pip install -e .
+workmaxxing on       # every new Claude Code session: terminal, T3 Code, app
 ```
 
-```bash
-workmaxxing on       # new Claude Code sessions: terminal, T3 Code, app
-workmaxxing off      # back to vanilla
-workmaxxing status
-```
+Codex and OpenCode get the short prompt too: `workmaxxing on --tools claude,codex,opencode`.
 
-Codex and OpenCode: `workmaxxing on --tools claude,codex,opencode`. They get the prompt, not the cuts below.
+## Good to know
 
-## It cuts the dead weight
+- **It checks what you use first.** It counts your last 30 days of sessions and only switches off connectors and tools you never touched. Get one back: `workmaxxing budget --everywhere --on name`.
+- **See what costs what:** `workmaxxing budget --live`.
+- **It does not disable real security protections.**
 
-<p align="center">
-  <img src="brand/readme/startup-tokens.gif" width="100%" alt="Tokens loaded at the start of a Claude Code session drop from 59,500 to 22,600 after workmaxxing on.">
-</p>
-
-For Claude Code, `on` does this by itself:
-
-- **Off:** connectors and built-in extras you never used. Needs 14 days of history.
-- **On demand:** artifacts and your own MCP servers.
-- **Shorter:** skill descriptions. On Windows, the second shell tool goes.
-
-`off` puts everything back.
-
-## Numbers
-
-| | Vanilla | Workmaxxing |
-| --- | ---: | ---: |
-| Coding tasks passed | 7/7 | 7/7 |
-| Words per answer | 129 | 63 |
-| Tokens at session start | 59,500 | 22,600 |
-
-Small tasks, one run each, on one PC. No proof of better code: vanilla passed everything too. [The benchmark](benchmarks/coding/README.md).
-
-## More
-
-- [Commands](docs/COMMANDS.md): budget, handoff, everything else
-- [Providers](docs/PROVIDERS.md): what gets written where
-- [Limitations](docs/LIMITATIONS.md)
-
-It does not disable real security protections.
+More: [all commands](docs/COMMANDS.md) · [what it writes where](docs/PROVIDERS.md) · [limits](docs/LIMITATIONS.md)
 
 MIT

@@ -27,6 +27,7 @@ from .config import (
     CLAUDE_AGENT,
     CLAUDE_TRIMS,
     DEFAULT_CONFIG,
+    OLD_TRIMS,
     WINDOWS_TRIMS,
     codex_default_line,
     config_path,
@@ -331,7 +332,11 @@ def run_setup(
                     )
                     current = json.loads(agent_settings.read_text(encoding="utf-8")) if agent_settings.is_file() else {}
                     for key, value in (_claude_trims() if p_cfg.get("trim", True) else {}).items():
-                        if _get(current, key) is None:
+                        now = _get(current, key)
+                        recorded = {(e["path"], e["key"]) for e in manifest["json_settings"]}
+                        ours = str(agent_settings.resolve()) in manifest["created_files"] or (
+                            str(agent_settings.resolve()), key) in recorded
+                        if now is None or (ours and now == OLD_TRIMS.get(key)):
                             st = _update_json_setting(
                                 agent_settings, key, value, dry_run=dry_run, backup=backup, manifest=manifest
                             )
@@ -577,7 +582,7 @@ def _undo_scope(
         # The agent name is unmistakably ours. Any other value could be the user's own, so it needs a record.
         reverted = [
             k for k, value in ours.items()
-            if isinstance(data, dict) and _get(data, k) == value and (k in entries or was_created or value in names)
+            if isinstance(data, dict) and _get(data, k) in (value, OLD_TRIMS.get(k, value)) and (k in entries or was_created or value in names)
         ]
         if not reverted:
             continue

@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 from pathlib import Path
 import tempfile
 import time
@@ -41,6 +42,10 @@ class AutocutTests(unittest.TestCase):
             (folder / f"{i}.jsonl").write_text(used, encoding="utf-8")
         old = time.time() - days * 86400
         os.utime(folder / "0.jsonl", (old, old))
+        long = context.transcripts(self.home) / ("x" * 120) / ("y" * 140 + ".jsonl")  # past the 260 of Windows
+        long.parent.mkdir()
+        long.write_text(used, encoding="utf-8")
+        self.addCleanup(shutil.rmtree, long.parent)
 
     def test_on_cuts_only_what_was_never_used_and_off_restores_everything(self) -> None:
         self.history(20)

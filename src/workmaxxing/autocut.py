@@ -12,7 +12,7 @@ from pathlib import Path
 import time
 from typing import Any
 
-from .context import ARTIFACTS, ARTIFACTS_OFF, TOOLS, _context, count_uses, make_lazy, switch, unmake_lazy, uses_of
+from .context import ARTIFACTS, ARTIFACTS_OFF, TOOLS, _context, count_uses, make_lazy, switch, transcripts, unmake_lazy, uses_of
 
 MIN_DAYS = 14  # with less history, "never used" only means "new here"
 MIN_TRANSCRIPTS = 20
@@ -46,7 +46,12 @@ def remember(home: Path, *, off: list[str], on: list[str]) -> None:
 
 
 def _enough_history(home: Path) -> bool:
-    times = [p.stat().st_mtime for p in (home / ".claude" / "projects").glob("*/*.jsonl")]
+    times = []
+    for path in transcripts(home).glob("*/*.jsonl"):
+        try:
+            times.append(path.stat().st_mtime)
+        except OSError:  # a running session can remove its own
+            continue
     return len(times) >= MIN_TRANSCRIPTS and time.time() - min(times) >= MIN_DAYS * 86400
 
 
@@ -105,7 +110,7 @@ def cut(home: Path) -> str:
         lines.append(f"A new session starts at {after:,} tokens, was {before:,}.")
     if not enough:
         lines.append(f"Less than {MIN_DAYS} days of sessions here, so nothing counts as unused yet. Run `on` again later.")
-    return "\n".join(lines)
+    return "\n".join(lines or ["Nothing new to cut."])
 
 
 def undo_cut(home: Path, *, dry_run: bool) -> list[str]:

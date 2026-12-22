@@ -22,9 +22,11 @@ Codex and OpenCode too: `workmaxxing on --tools claude,codex,opencode`. The auto
 
 - **Off:** claude.ai connectors and built-in extras you never used, counted in your own transcripts. With less than 14 days of history it leaves them alone.
 - **Loaded only when needed:** artifacts (about 9,000 tokens, through a small skill) and the MCP servers you added yourself.
-- **Shorter:** skill descriptions stop at 160 characters, and on Windows the second shell tool goes (Bash can start PowerShell).
+- **Shorter:** skill descriptions stop at 100 characters, and on Windows the second shell tool goes (Bash can start PowerShell).
 
-On a PC with 65 skills and several MCP servers, a new session went from 59,500 to about 22,600 tokens (measured with `/context`). `off` puts the cuts back. Your own setting values are never changed, and what you bring back everywhere with `--on` stays on. To skip all of it, set `"trim": false` in the config, then run `workmaxxing off` and `on`.
+On a PC with 65 skills and several MCP servers, a new session went from 59,500 to about 19,800 tokens (measured with `/context`). `off` puts the cuts back. Your own setting values are never changed, and what you bring back everywhere with `--on` stays on. To skip all of it, set `"trim": false` in the config, then run `workmaxxing off` and `on`.
+
+In real sessions the start is the small part. Over three weeks on that PC, 80% of all tool output was command output, and most of that came from dumps of over 10,000 characters. So the prompt also tells Claude Code to print only what it needs. A lower output cap (`bashOutputMaxChars`) was tested and left out: it added steps and saved nothing more.
 
 ## Budget: see or change it by hand
 

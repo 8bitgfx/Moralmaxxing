@@ -9,8 +9,8 @@
     "answer": "No, it's 2. I just ran it on your machine's Python 3.12.10: `round(2.5)` gives `2` and `round(3.5)` gives `4`.\n\nPython 3 rounds exact ties to the nearest even number ([docs](https://docs.python.org/3/library/functions.html#round)); Python 2 rounded them away from zero, which gave `3.0`. If you need 3, use `Decimal('2.5').quantize(Decimal('1'), ROUND_HALF_UP)`."
   },
   "average": {
-    "vanilla": 129,
-    "installed": 63,
-    "tasks": 7
+    "vanilla": 125,
+    "installed": 57,
+    "tasks": 11
   }
 }

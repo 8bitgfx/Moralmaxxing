@@ -33,7 +33,7 @@ The slower average comes from one task: the billing run took 145 seconds, and st
 
 7/7 passed, 65 words, 6.1 changed lines, 63,772 tokens read over all turns, 14 seconds. 1 run of each task.
 
-## 2026-12-22, the numbers in the main README, both setups in the same run
+## 2026-12-22, both setups in the same run
 
 | Setup | Passed | Words in the answer |
 | --- | --- | --- |
@@ -41,3 +41,18 @@ The slower average comes from one task: the billing run took 145 seconds, and st
 | Installed | 7/7 | 63 |
 
 1 run of each task. The GIF shows the `pushback` task of this run, word for word.
+
+## 2026-12-22, the numbers in the main README: 11 tasks, 2 runs each
+
+Four tasks were added where the needed line sits in the middle of a lot of output (`noisy.py`).
+
+| Setup | Passed | Words | Changed lines | Tokens read, all turns | Cost | Seconds |
+| --- | --- | --- | --- | --- | --- | --- |
+| Vanilla | 22/22 | 125 | 4.9 | 94,667 | $0.189 | 12 |
+| Before the output rule, skills at 160 characters | 22/22 | 59 | 4.8 | 68,834 | $0.130 | 12 |
+| Installed: output rule, skills at 100 characters | 22/22 | 57 | 4.5 | 62,548 | $0.107 | 12 |
+
+- "Vanilla" is the built-in prompt with full skill descriptions, on a PC where the unused connectors were already off. A real vanilla session reads more.
+- `services` was run again for all three after its question was made stricter: the check had counted a service that was only mentioned.
+- Capping output with `bashOutputMaxChars: 10000` was tried on the four noisy tasks. It saved nothing over the rule and added a step to one task.
+- Skill picking was tested separately: 8 of 8 right with descriptions cut at 100 characters.
